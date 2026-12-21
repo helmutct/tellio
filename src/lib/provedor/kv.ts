@@ -38,4 +38,22 @@ export async function kvLer<T>(k: string, valeMs = Infinity): Promise<{ em: numb
 export async function kvGravar<T>(k: string, v: T): Promise<void> {
   await faz('readwrite', (s) => s.put({ k, em: Date.now(), v } satisfies Linha<T>));
 }
-export async function kvLimpar(): Promise<void> { await faz('readwrite', (s) => s.clear()); }
+/** Apaga tudo, menos o que é da lista `manter` (a que acabou de ser conferida e já foi lida). */
+export async function kvLimpar(manter?: string): Promise<void> {
+  if (!manter) { await faz('readwrite', (s) => s.clear()); return; }
+  const d = await banco();
+  if (!d) return;
+  await new Promise<void>((ok) => {
+    try {
+      const t = d.transaction(LOJA, 'readwrite');
+      const c = t.objectStore(LOJA).openCursor();
+      c.onsuccess = () => {
+        const cur = c.result;
+        if (!cur) return;
+        if (!String(cur.key).includes(manter)) cur.delete();
+        cur.continue();
+      };
+      t.oncomplete = t.onerror = t.onabort = () => ok();
+    } catch { ok(); }
+  });
+}

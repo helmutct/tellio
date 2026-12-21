@@ -43,7 +43,7 @@ function lerCelulares(): Celular[] {
 }
 function gravarCelulares(l: Celular[]): void { localStorage.setItem(CACHE_KEYS.celulares, JSON.stringify(l)); }
 const semChave = (l: Celular[]) => l.map(({ id, nome, em }) => ({ id, nome, em }));
-const linkDa = (l: Lista) => `${l.base}/get.php?${new URLSearchParams({ username: l.usuario, password: l.senha, type: 'm3u_plus', output: 'ts' })}`;
+const linkDa = (l: Lista) => l.tipo === 'm3u' ? l.url ?? '' : `${l.base}/get.php?${new URLSearchParams({ username: l.usuario, password: l.senha, type: 'm3u_plus', output: 'ts' })}`;
 
 export function useControle(o: {
   aoReceberLista: (l: Lista) => void;
@@ -141,7 +141,9 @@ export function useControle(o: {
     if (Capacitor.getPlatform() !== 'android') return;
     if (!lerLista()) {
       void ControleLocal.arquivoCopiado({ qual: 'lista' }).then(({ texto }) => {
-        const link = texto.split(/\r?\n/).map((x) => x.trim()).find((x) => lerLink(x));
+        const linhas = texto.split(/\r?\n/).map((x) => x.trim());
+        // Um link de painel; ou, num arquivo que é só o endereço de uma lista M3U, esse endereço.
+        const link = linhas.find((x) => lerLink(x)) ?? (texto.includes('#EXTINF') ? undefined : linhas.find((x) => /^https?:\/\/\S+$/i.test(x)));
         if (link && !lerLista()) void receberLista({ link }, 'trocar', '');
       }).catch(() => undefined);
     }
@@ -153,7 +155,8 @@ export function useControle(o: {
       const link = url ? lerConviteDoApp(url) : null;
       const c = link ? lerLink(link) : null, l = lerLista();
       // O Android reentrega o mesmo convite ao reabrir o app; a lista já está aqui.
-      if (!link || !c || (l && l.usuario === c.usuario && l.senha === c.senha && new URL(l.base).hostname === new URL(c.base).hostname)) return;
+      if (!link || !/^https?:\/\//i.test(link)) return;
+      if (l?.tipo === 'm3u' ? l.url === link : c && l && l.usuario === c.usuario && l.senha === c.senha && new URL(l.base).hostname === new URL(c.base).hostname) return;
       void receberLista({ link }, 'entrar', '');
     };
     void CapacitorApp.getLaunchUrl().then((r) => abrir(r?.url)).catch(() => undefined);

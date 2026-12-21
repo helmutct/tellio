@@ -9,7 +9,7 @@ export function trocarLista(l: Lista): void {
   const antes = lerLista();
   // A mesma conta (senha nova, endereço https): o que está guardado continua valendo.
   const mesma = antes?.id === l.id;
-  if (antes && !mesma) { clearAllCaches(); void kvLimpar(); }
+  if (antes && !mesma) { clearAllCaches(); void kvLimpar(l.id); }
   gravarLista(mesma ? { ...l, carimbo: antes.carimbo, atualizadaEm: antes.atualizadaEm } : l);
   esquecerCatalogo(); esquecerGuia();
 }

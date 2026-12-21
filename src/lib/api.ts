@@ -8,11 +8,14 @@
 import { foldText } from './text';
 import { genreFromGroup } from './genres';
 import { enrichTitle } from './enrich';
+import { baixarM3u, enderecosAoVivo } from './provedor/catalogoCliente';
 import { comoFonte, conferir, gravarLista, lerLista, ListaInvalida, resumo } from './provedor/fonte';
 import { buscarNoGuia, guiaDeVarios, guiaDoCanal } from './provedor/guia';
 import { pedirJson } from './provedor/rede';
 import { lerCanais, lerCategorias, urlApi, urlCanal, urlReplay } from './provedor/xtream';
 import { isAdult } from './adult';
+import { detectFormat } from './streamFormat';
+import type { Lista } from './provedor/fonte';
 import type { Channel, MediaEnvelope, Programme, UserSource } from './types';
 
 export async function listSources(): Promise<UserSource[]> {
@@ -24,15 +27,22 @@ export async function listSources(): Promise<UserSource[]> {
 export async function fetchChannels(sourceId: string): Promise<Channel[]> {
   const l = lerLista();
   if (!l || l.id !== sourceId) return [];
-  const [cats, itens] = await Promise.all([
-    pedirJson(urlApi(l, 'get_live_categories')), pedirJson(urlApi(l, 'get_live_streams'), { prazoMs: 60_000 }),
-  ]);
-  const canais = lerCanais(itens, lerCategorias(cats), sourceId)
-    .map((c) => ({ ...c, genre: genreFromGroup(c.group), is_adult: c.is_adult || isAdult(c.group) || undefined }));
-  if (canais.length) {
+  let crus: Channel[], m3u: Lista['m3u'] | undefined;
+  if (l.tipo === 'm3u') {
+    const r = await baixarM3u(l.id, l.url ?? '');
+    crus = r.canais;
+    m3u = { filmes: r.contagem.movie, series: r.contagem.series, guias: r.guias };
+  } else {
+    const [cats, itens] = await Promise.all([
+      pedirJson(urlApi(l, 'get_live_categories')), pedirJson(urlApi(l, 'get_live_streams'), { prazoMs: 60_000 }),
+    ]);
+    crus = lerCanais(itens, lerCategorias(cats), sourceId);
+  }
+  const canais = crus.map((c) => ({ ...c, genre: genreFromGroup(c.group), is_adult: c.is_adult || isAdult(c.group) || undefined }));
+  const agora = lerLista();
+  if (agora?.id === sourceId && (canais.length || m3u)) {
     const carimbo = resumo(canais.map((c) => `${c.tvg_id}|${c.name}|${c.group}|${c.logo ?? ''}`).join('\n'));
-    const agora = lerLista();
-    if (agora?.id === sourceId) gravarLista({ ...agora, carimbo, atualizadaEm: Math.floor(Date.now() / 1000) });
+    gravarLista({ ...agora, carimbo, atualizadaEm: Math.floor(Date.now() / 1000), ...(m3u ? { m3u } : {}) });
   }
   return canais;
 }
@@ -40,7 +50,8 @@ export async function fetchChannels(sourceId: string): Promise<Channel[]> {
 /** Relê vencimento e situação da conta. `true` quando ela voltou a valer ou foi renovada. */
 export async function refreshAccount(): Promise<boolean> {
   const l = lerLista();
-  if (!l) return false;
+  // Lista M3U não tem conta para conferir: o que ela diz está nos canais.
+  if (!l || l.tipo === 'm3u') return false;
   const contaEm = Math.floor(Date.now() / 1000);
   try {
     const n = await conferir(l);
@@ -102,11 +113,13 @@ export async function playTimeshift(
 
 export function envelopeForChannel(c: Channel, sourceId: string): MediaEnvelope {
   const l = lerLista();
-  // Primeiro o TS cru, que abre mais rápido; depois HLS, que salva canal teimoso.
-  const feeds = l ? [c.tvg_id, ...(c.reservas ?? [])].flatMap((id) => [urlCanal(l, id, 'ts'), urlCanal(l, id, 'm3u8')]) : [];
+  // Xtream: primeiro o TS cru, que abre mais rápido; depois HLS, que salva canal teimoso.
+  // M3U: o endereço da lista, e as cópias do mesmo canal como reserva.
+  const feeds = !l ? [] : l.tipo === 'm3u' ? enderecosAoVivo(l.id, c.tvg_id)
+    : [c.tvg_id, ...(c.reservas ?? [])].flatMap((id) => [urlCanal(l, id, 'ts'), urlCanal(l, id, 'm3u8')]);
   return {
     id: `${sourceId}:${c.tvg_id}`, kind: 'live_tv', adapter: 'iptv-channel', title: c.name,
-    artwork: c.logo ?? undefined, src: feeds[0] ?? '', streamFormat: 'ts',
+    artwork: c.logo ?? undefined, src: feeds[0] ?? '', streamFormat: l?.tipo === 'm3u' ? detectFormat(feeds[0] ?? '') : 'ts',
     durationSeconds: null, isLive: true, altUrls: feeds.length > 1 ? feeds.slice(1) : undefined, sourceId,
   };
 }

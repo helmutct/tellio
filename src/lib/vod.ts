@@ -32,6 +32,16 @@ export async function fetchSeriesDetail(_fonte: string, id: string): Promise<Ser
   const l = lista(), k = `serie:${l.id}:${id}`;
   const m = series.get(k);
   if (m) return m;
+  if (l.tipo === 'm3u') {
+    // Na lista M3U os episódios já vieram junto: só agrupar por temporada.
+    const s = await consultar('serieM3u', id);
+    if (!s) throw new Error('404');
+    const seasons: SeriesDetail['seasons'] = {};
+    for (const e of s.episodios) (seasons[String(e.season)] ??= []).push(e);
+    const d: SeriesDetail = { series_id: id, name: s.nome, plot: null, cover: s.capa, tmdb_id: null, seasons };
+    series.set(k, d);
+    return d;
+  }
   const g = await kvLer<SeriesDetail>(k);
   if (g && Date.now() - g.em < SERIE_VALE_MS) { series.set(k, g.v); return g.v; }
   try {
@@ -47,6 +57,8 @@ export async function fetchVodInfo(_fonte: string, id: string): Promise<VodInfo>
   const l = lista(), k = `${l.id}:${id}`;
   const m = filmes.get(k);
   if (m) return m;
+  // A lista M3U não tem ficha de filme: o que vem, vem do TMDB.
+  if (l.tipo === 'm3u') return { tmdb_id: null };
   try {
     const i = lerFilme(await pedirJson(urlApi(l, 'get_vod_info', { vod_id: id })));
     filmes.set(k, i);
@@ -62,8 +74,12 @@ export async function vodPlay(a: {
 }): Promise<MediaEnvelope> {
   const l = lista(), filme = a.content === 'movie', id = (filme ? a.streamId : a.episodeId) ?? '';
   if (!id) throw new Error('404');
-  const src = filme ? urlFilme(l, id, a.ext) : urlEpisodio(l, id, a.ext);
-  const alt = filme ? (a.alternativas ?? []).map((v) => urlFilme(l, v.id, v.ext)) : [];
+  const m3u = l.tipo === 'm3u';
+  const src = m3u ? await consultar('enderecoVod', id) ?? '' : filme ? urlFilme(l, id, a.ext) : urlEpisodio(l, id, a.ext);
+  if (!src) throw new Error('404');
+  const outras = filme ? a.alternativas ?? [] : [];
+  const alt = m3u ? (await Promise.all(outras.map((v) => consultar('enderecoVod', v.id)))).filter((u): u is string => !!u)
+    : outras.map((v) => urlFilme(l, v.id, v.ext));
   return {
     id: filme ? `xvod-movie-${a.sourceId}-${id}` : `xvod-series-${a.sourceId}-${id}`,
     kind: filme ? 'movie' : 'tv', adapter: 'direct', title: a.title ?? '', artwork: a.icon ?? undefined, src,

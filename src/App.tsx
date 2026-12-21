@@ -261,7 +261,8 @@ export function App() {
 
   // Capability-gated nav routes — the single source of truth for the rail order,
   // D-pad wiring, and the Back ladder.
-  const vodCapable = activeSource?.kind === 'xtream';
+  // Lista M3U também tem filmes e séries quando os traz; `has_vod`/`has_series` dizem se trouxe.
+  const vodCapable = activeSource?.kind === 'xtream' || activeSource?.kind === 'm3u';
   const hasVod = vodCapable && activeSource?.has_vod !== false;
   const hasSeries = vodCapable && activeSource?.has_series !== false;
   // Slim, Netflix-style destinations: Home · TV · Movies · Series · Search · You

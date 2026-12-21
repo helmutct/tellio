@@ -13,15 +13,21 @@
  * Commons Attribution), films in the US public domain, and Pioneer One, a series
  * released under Creative Commons. Posters come from TMDB's image server. Every
  * title PLAYS a public test stream (a Big Buck Bunny or Tears of Steel clip,
- * or Apple's test pattern), not the film itself: this is a demo of the app, not
- * a source of content.
+ * Apple's test pattern, or a 10-second MP4 clip from test-videos.co.uk), not
+ * the film itself: this is a demo of the app, not a source of content.
  *
  * Zero dependencies, plain Node. It answers the ten panel actions the app uses
  * (see `src/lib/provedor/xtream.ts`) and sends CORS headers, so the browser
  * build (`npm run dev:web`) can talk to it.
+ *
+ * It also serves the same catalogue as a plain M3U list, `/demo.m3u`, with an
+ * XMLTV guide (`/epg.xml.gz`). `/demo.m3u?charset=latin1` sends it in
+ * Windows-1252 without saying so, the way many real lists do, to test that
+ * accents survive.
  */
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { gzipSync } from 'node:zlib';
 
 const arg = process.argv.indexOf('--port');
 const PORT = Number(arg > 0 ? process.argv[arg + 1] : process.env.PORT) || 8899;
@@ -34,6 +40,11 @@ const STREAMS = {
   steel: 'https://test-streams.mux.dev/tos_ismc/main.m3u8',
   bars: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8',
 };
+// The M3U list's movies and episodes are files, as in real lists: 10-second MP4 clips.
+const FILES = [
+  'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
+  'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4',
+];
 
 const VOD_CATEGORIES = [
   { category_id: '1', category_name: 'Open Movies (Blender Studio)' },
@@ -149,10 +160,46 @@ function api(action, q) {
   }
 }
 
+// --- The same catalogue as a plain M3U list ------------------------------------------
+
+const EXTRA_CHANNELS = [
+  { id: '1101', name: 'Clássicos do Cinema', stream: 'bunny', group: 'Canais em Português' },
+  { id: '1102', name: 'Ação & Aventura', stream: 'steel', group: 'Canais em Português' },
+];
+const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const xmltvTime = (t) => `${new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+
+function m3u(host) {
+  const at = `http://${host}`;
+  const out = [`#EXTM3U url-tvg="${at}/epg.xml.gz"`];
+  CHANNELS.forEach((c) => out.push(`#EXTINF:-1 tvg-id="demo.${c.id}" group-title="Demo Channels",${c.name}`, `${at}/stream/${c.id}.m3u8`));
+  // No tvg-id: the guide matches these by name.
+  EXTRA_CHANNELS.forEach((c) => out.push(`#EXTINF:-1 group-title="${c.group}",${c.name}`, `${at}/stream/${c.id}.m3u8`));
+  films.forEach((f) => {
+    const cat = VOD_CATEGORIES.find((x) => x.category_id === f.category_id).category_name;
+    out.push(`#EXTINF:-1 tvg-logo="${f.stream_icon}" group-title="${cat}",${f.name} (${f.year})`, `${at}/vod/${f.stream_id}.mp4`);
+  });
+  SERIES.episodes.forEach((title, k) => out.push(
+    `#EXTINF:-1 tvg-logo="${SERIES.cover}" group-title="Creative Commons Series",${SERIES.name} S01E${String(k + 1).padStart(2, '0')} ${title}`,
+    `${at}/vod/${5001 + k}.mp4`));
+  return `${out.join('\n')}\n`;
+}
+
+function xmltv() {
+  const all = [...CHANNELS, ...EXTRA_CHANNELS];
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv generator-info-name="Tellio demo">'];
+  all.forEach((c) => out.push(`<channel id="demo.${c.id}"><display-name>${xml(c.name)}</display-name></channel>`));
+  all.forEach((c, i) => guide(i).forEach((p) => out.push(
+    `<programme start="${xmltvTime(+p.start_timestamp)}" stop="${xmltvTime(+p.stop_timestamp)}" channel="demo.${c.id}">`
+    + `<title>${xml(Buffer.from(p.title, 'base64').toString('utf8'))}</title><desc>${xml(Buffer.from(p.description, 'base64').toString('utf8'))}</desc></programme>`)));
+  out.push('</tv>');
+  return out.join('\n');
+}
+
 /** Which test stream a /live, /movie, /series or /timeshift path plays. */
 function streamFor(path) {
   const id = (path.split('/').pop() ?? '').replace(/\.\w+$/, '');
-  const ch = CHANNELS.find((c) => c.id === id);
+  const ch = [...CHANNELS, ...EXTRA_CHANNELS].find((c) => c.id === id);
   if (ch) return STREAMS[ch.stream];
   const f = films.find((x) => x.stream_id === id);
   if (f) return STREAMS[f.stream];
@@ -172,6 +219,22 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     return;
   }
+  if (url.pathname === '/demo.m3u') {
+    const body = m3u(req.headers.host ?? `localhost:${PORT}`);
+    const latin1 = url.searchParams.get('charset') === 'latin1';
+    res.writeHead(200, { 'Content-Type': latin1 ? 'audio/x-mpegurl' : 'audio/x-mpegurl; charset=utf-8' })
+      .end(latin1 ? Buffer.from(body, 'latin1') : body);
+    return;
+  }
+  if (url.pathname === '/epg.xml.gz') {
+    res.writeHead(200, { 'Content-Type': 'application/gzip' }).end(gzipSync(xmltv()));
+    return;
+  }
+  if (/^(stream|vod)$/.test(parts[0] ?? '') && parts.length === 2) {
+    const id = Number(parts[1].replace(/\.\w+$/, ''));
+    res.writeHead(302, { Location: parts[0] === 'vod' ? FILES[id % 2] : streamFor(url.pathname) }).end();
+    return;
+  }
   if (/^(live|movie|series|timeshift)$/.test(parts[0] ?? '') && parts[1] === USER && parts[2] === PASS) {
     res.writeHead(302, { Location: streamFor(url.pathname) }).end();
     return;
@@ -185,4 +248,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`Tellio demo panel on port ${PORT}. User "${USER}", password "${PASS}".`);
   console.log(`  this computer: http://localhost:${PORT}/get.php?username=${USER}&password=${PASS}`);
   for (const ip of lan) console.log(`  TV or phone:   http://${ip}:${PORT}/get.php?username=${USER}&password=${PASS}`);
+  console.log(`  as an M3U list: http://${lan[0] ?? 'localhost'}:${PORT}/demo.m3u`);
 });

@@ -39,7 +39,11 @@ class AndroidTvInfoPlugin : Plugin() {
     @PluginMethod
     fun isTv(call: PluginCall) {
         val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        val isTv = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        // Fire TV: a Amazon manda conferir este recurso; o modo de TV fica como a outra prova.
+        val pm = context.packageManager
+        val isTv = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            pm.hasSystemFeature("amazon.hardware.fire_tv") ||
+            pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         val ret = JSObject()
         ret.put("isTv", isTv)
         call.resolve(ret)

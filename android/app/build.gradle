@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        // Instala ao lado do app de verdade: testar uma mudança não mexe na lista nem nos favoritos dele.
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

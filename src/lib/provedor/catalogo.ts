@@ -130,7 +130,8 @@ export class Catalogo {
       const c = this.cartoes(tipo, itens, POR_FILEIRA);
       if (c.length >= 4) out.push({ chave, titulo, tipo, itens: c });
     };
-    for (const t of tipos) junta('recent', '', t, novos.get(t)!);
+    // Lista sem data (M3U) não tem "adicionados recentemente": a ordem é só a do arquivo.
+    for (const t of tipos) if (this.ix[t].parte.itens.some((i) => i.em > 0)) junta('recent', '', t, novos.get(t)!);
     // Acima de 9,5 a nota do provedor costuma vir de um voto só.
     for (const t of tipos) junta('top_rated', '', t, novos.get(t)!.filter((i) => i.nota >= 7.5 && i.nota <= 9.5));
     const cats = (t: VodContent) => this.categorias(t, adulto).map((c) => () =>

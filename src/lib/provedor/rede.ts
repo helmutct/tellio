@@ -33,6 +33,42 @@ export async function pedirTexto(url: string, opcoes: { prazoMs?: number; cabeca
   }
 }
 
+const cabecalho = (h: Record<string, string> | undefined, nome: string) =>
+  Object.entries(h ?? {}).find(([k]) => k.toLowerCase() === nome)?.[1] ?? null;
+
+function deBase64(s: string): Uint8Array {
+  const bin = atob(s.replace(/\s+/g, ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Os bytes, para quem precisa acertar os acentos ou descompactar (lista M3U, guia XMLTV). */
+export async function pedirBytes(url: string, opcoes: { prazoMs?: number } = {}): Promise<{ bytes: Uint8Array; tipo: string | null }> {
+  const prazo = opcoes.prazoMs ?? 25_000;
+  const corte = new AbortController();
+  const relogio = setTimeout(() => corte.abort(), prazo);
+  try {
+    const r = await fetch(url, { signal: corte.signal, credentials: 'omit' });
+    if (!r.ok) throw new FalhaDeRede(`http-${r.status}`);
+    return { bytes: new Uint8Array(await r.arrayBuffer()), tipo: r.headers.get('content-type') };
+  } catch (e) {
+    if (e instanceof FalhaDeRede) throw e;
+    if (corte.signal.aborted) throw new FalhaDeRede('tempo');
+    if (!Capacitor.isNativePlatform()) throw new FalhaDeRede('sem-rede');
+  } finally { clearTimeout(relogio); }
+  try {
+    // Na camada nativa, `arraybuffer` volta como base64.
+    const r = await CapacitorHttp.get({ url, responseType: 'arraybuffer', connectTimeout: prazo, readTimeout: prazo });
+    if (r.status < 200 || r.status >= 300) throw new FalhaDeRede(`http-${r.status}`);
+    const d: unknown = r.data;
+    const bytes = typeof d === 'string' ? deBase64(d) : d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array();
+    return { bytes, tipo: cabecalho(r.headers, 'content-type') };
+  } catch (e) {
+    throw e instanceof FalhaDeRede ? e : new FalhaDeRede('sem-rede');
+  }
+}
+
 export async function pedirJson(url: string, opcoes?: { prazoMs?: number; cabecalhos?: Record<string, string> }): Promise<unknown> {
   const corpo = await pedirTexto(url, opcoes);
   try { return JSON.parse(corpo); } catch { throw new FalhaDeRede('resposta'); }

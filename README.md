@@ -30,6 +30,7 @@ and series are indexed on the device once a day, so search stays instant.
 ## Features
 
 - **Live TV, movies and series**, with a programme guide, catch-up where the provider offers it, "continue watching" and favourites.
+- **Xtream Codes or M3U.** Paste either link; movies and series in an M3U list get their own screens too.
 - **Series that work**: seasons, episodes, next episode and resume.
 - **Set up from your phone.** The TV shows a QR code; scan it, paste your list link on the phone, done. No typing with the remote.
 - **Your phone is the remote**: arrows, OK, back, play/pause, ±10 s, channel ±, volume, and typing into the TV's search.
@@ -69,10 +70,19 @@ adb connect <tv-ip>:5555
 adb install tellio.apk
 ```
 
-Your list must come from a panel that speaks the **Xtream Codes API**, which
-is what most IPTV providers use: a link like
-`http://host:port/get.php?username=…&password=…`. Standalone `.m3u` files are
-not supported yet.
+Tellio takes two kinds of list:
+
+- **An Xtream Codes panel**, which is what most IPTV providers use: a link like
+  `http://host:port/get.php?username=…&password=…`, or the server, username and
+  password. This gives the most: guide, catch-up and the provider's posters.
+- **An M3U list link** (`.m3u`, `.m3u8` or any address that returns one). Live
+  channels, movies and series all work: episodes named like `S01E02` are grouped
+  into series with seasons. The guide comes from the XMLTV file the list names
+  in its `url-tvg` header, gzipped or not. Lists saved in Latin-1 keep their
+  accents. If the list's addresses turn out to be from an Xtream panel, Tellio
+  uses the panel instead.
+
+Stalker portals (the kind made for MAG set-top boxes, which log in with a MAC address) are not supported.
 
 ## Try it without a list
 
@@ -86,7 +96,8 @@ npm run dev:web     # the app, http://localhost:5173
 ```
 
 Paste the link the demo prints into the app. The demo also works on a TV or
-phone on the same Wi-Fi, using the second link it prints.
+phone on the same Wi-Fi, using the second link it prints. The same content is
+also served as an M3U list with an XMLTV guide, at the third link.
 
 In a desktop browser you can browse every screen, but video plays in the
 Android app only.

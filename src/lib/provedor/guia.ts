@@ -3,6 +3,7 @@
  * Canais que dividem o mesmo código de guia dividem também o pedido.
  */
 import type { Channel, Programme } from '../types';
+import { programasM3u } from './catalogoCliente';
 import { lerLista } from './fonte';
 import { comLimite, pedirJson } from './rede';
 import { lerGuia, urlApi } from './xtream';
@@ -35,6 +36,11 @@ async function tudo(canal: string): Promise<Programme[]> {
     p = limite(async () => {
       const l = lerLista();
       if (!l) return [];
+      if (l.tipo === 'm3u') {
+        const progs = await programasM3u(l, chave);
+        guardado.set(chave, { em: Date.now(), progs });
+        return progs;
+      }
       const r = await pedirJson(urlApi(l, 'get_short_epg', { stream_id: canal, limit: '40' }), { prazoMs: 12_000 })
         // Um tropeço da rede não apaga a programação que já se tinha.
         .catch((e: unknown) => { if (g?.progs.length) return null; throw e; });
