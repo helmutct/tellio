@@ -6,6 +6,7 @@
  * what's on screen is mounted.
  */
 import type { Channel, Programme } from './types';
+import { horaCurta } from './formatoData';
 
 export type Slot = 'past' | 'now' | 'future';
 
@@ -66,9 +67,9 @@ export function axisTicks(winStart: number, winEnd: number): number[] {
   return ticks;
 }
 
-/** HH:MM in the user's locale (24h-friendly via toLocaleTimeString). */
+/** HH:MM in the user's locale — the cached formatter (see lib/formatoData.ts). */
 export function hhmm(epochSec: number): string {
-  return new Date(epochSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return horaCurta(epochSec);
 }
 
 /** Some channels carry no per-programme EPG because they ARE one looping thing —

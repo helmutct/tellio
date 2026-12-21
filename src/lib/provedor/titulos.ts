@@ -2,7 +2,7 @@
  * Limpeza de títulos de lista IPTV e agrupamento das cópias da mesma obra
  * ("2067", "2067 LEG", "2067 4K") num cartão só, com versões para escolher.
  */
-import { foldText } from '../text';
+import { foldText, SO_ASCII } from '../text';
 
 const RUIDO = /\b(4k|uhd|fhd|hd|sd|2160p?|1080p?|720p?|480p?|h\.?265|hevc|h\.?264|x265|x264|264|265|hdtv|hdrip|web-?rip|hdcam|hd-?ts|cam-?rip|dvdscr|xvid|divx|remux|aac|ac-?3|dts|hq|hdr|10bit|web-?dl|blu-?ray|bdrip|dvdrip|dual|dublado|legendado|leg|dub|ptbr|pt-br)\b/gi;
 const ANO = /\b(19\d{2}|20\d{2})\b/g;
@@ -31,7 +31,9 @@ export function limparTitulo(cru: string): { titulo: string; ano: string | null 
 
 /** Comparação sem acento, caixa nem pontuação. */
 export function dobrar(s: string): string {
-  return foldText(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const f = foldText(s);
+  // Em ASCII já dobrado, letra ou número é só a-z0-9: a mesma conta sem Unicode.
+  return (SO_ASCII.test(f) ? f.replace(/[^a-z0-9]+/g, ' ') : f.replace(/[^\p{L}\p{N}]+/gu, ' ')).trim();
 }
 
 /** Chave de agrupamento. Guarda o ano: refilmagens não podem se fundir. */

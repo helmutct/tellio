@@ -11,7 +11,7 @@
  * The rails scroll UNDER the pinned spotlight, which stays put — so nothing is
  * ever clipped at the top.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { doesFocusableExist } from '@noriginmedia/norigin-spatial-navigation';
 import { focusWhenReady } from '../lib/focus';
 import { fetchEpgCached } from '../lib/api';
@@ -44,11 +44,20 @@ import { NoIptvSourceState } from '../ui/NoIptvSourceState';
 import { EmptyChannelsState } from '../ui/EmptyChannelsState';
 import { railHasFocus } from '../lib/remote';
 import { useT } from '../lib/i18n';
+import { horaCurta } from '../lib/formatoData';
 
 type Spot =
   | { kind: 'title'; title: string; tmdbId?: number | null; mediaKind: 'movie' | 'tv'; poster: string | null; playId?: string | null; year?: string | null }
   | { kind: 'channel'; name: string; logo?: string | null; group?: string | null; tvgId?: string }
   | null;
+
+const titleSpot = (o: { title: string; tmdb_id?: number | null; kind: 'movie' | 'series'; poster?: string | null; play_id?: string | null; year?: string | null }): Spot => ({
+  kind: 'title', title: o.title, tmdbId: o.tmdb_id, mediaKind: o.kind === 'series' ? 'tv' : 'movie', poster: o.poster ?? null, playId: o.play_id, year: o.year,
+});
+
+/** Quantas fileiras de conteúdo montam na hora, e quantas por etapa depois (ver `railsMontadas`). */
+const FILEIRAS_DE_SAIDA = 4;
+const FILEIRAS_POR_ETAPA = 3;
 
 export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoading, sourceId, restoreFocus, onPlayChannel, onOpenOwned, onResume, onOpenMyList, onPreviewChannel, previewState, previewingChannel = null, onGoToSettings }: {
   channels: Channel[];
@@ -170,6 +179,24 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
   // Cada seção reserva o seu lugar com um esqueleto de altura fixa e preenche ali.
   // `catalogRails` trata a própria falha e devolve [], então não há como pendurar.
   const contentReady = railsDone;
+
+  // ⚠️ MONTAGEM EM ETAPAS. A Home tem até 18 fileiras de 24 cartões, ~5 mil nós,
+  // e montar tudo de uma vez travava a TV Xiaomi ~1 s depois que os dados
+  // chegavam (medido em 2026-12-21), com a tela parada e o controle sem resposta.
+  // As primeiras fileiras, as que se veem, montam já; as outras vêm em etapas,
+  // como transição, que o React interrompe para atender uma tecla.
+  //
+  // ⚠️ SÓ CRESCE, nunca desmonta, e não olha o foco: não é a janela por foco
+  // que `ui/railFocusStability.test.ts` proíbe.
+  //
+  // ⚠️ VOLTANDO DE UM TÍTULO monta tudo de uma vez: o cartão de onde a pessoa
+  // saiu pode estar na fileira 12, e o foco tem de pousar nele.
+  const [railsMontadas, setRailsMontadas] = useState(() => (restoreFocus ? Infinity : FILEIRAS_DE_SAIDA));
+  useEffect(() => {
+    if (!contentReady || railsMontadas >= rails.length) return;
+    const id = setTimeout(() => startTransition(() => setRailsMontadas((n) => n + FILEIRAS_POR_ETAPA)), 0);
+    return () => clearTimeout(id);
+  }, [contentReady, railsMontadas, rails.length]);
   const showNoIptvSetupState = showNoIptvSetup && contentReady && !sourceLoading
     && !cont.length && !channels.length && !rails.length;
   useEffect(() => {
@@ -256,10 +283,6 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
       window.removeEventListener('orientationchange', onResize);
     };
   }, [onPreviewChannel]);
-
-  const titleSpot = (o: { title: string; tmdb_id?: number | null; kind: 'movie' | 'series'; poster?: string | null; play_id?: string | null; year?: string | null }): Spot => ({
-    kind: 'title', title: o.title, tmdbId: o.tmdb_id, mediaKind: o.kind === 'series' ? 'tv' : 'movie', poster: o.poster ?? null, playId: o.play_id, year: o.year,
-  });
 
   // A sparse personal list (1 favourite, a 1-item My List) looks poor as a lonely rail
   // near the top — so on the Home we GATE personal rails to a minimum size and drop them
@@ -433,6 +456,63 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
           posterFallback: spot?.kind === 'title' ? spot.poster : null,
       };
 
+  // ⚠️ AS FILEIRAS NÃO PODEM DEPENDER DO DESTAQUE. Cada card focado muda `spot`,
+  // e depois `enr` duas vezes (carregando, pronto): três renders da Home por
+  // tecla. Com `items` e `onRowFocus` recriados a cada render, as ~12 fileiras
+  // (centenas de cards) re-renderizavam inteiras nas três — medido na TV Xiaomi,
+  // era a maior parte do tempo de JS de cada tecla. Agora os itens só mudam
+  // quando os DADOS mudam, e os handlers passam por `acoes`, então sempre chamam
+  // a versão atual sem mudar de identidade. PosterRail e Rail são `memo`.
+  const acoes = useRef({ onOpenOwned, onResume, onOpenMyList, onPlayChannel, leaveChannel, focusChannel });
+  acoes.current = { onOpenOwned, onResume, onOpenMyList, onPlayChannel, leaveChannel, focusChannel };
+  const aoFocarFileira = useMemo(() => {
+    const feitos = new Map<number, () => void>();
+    return (i: number) => {
+      let f = feitos.get(i);
+      if (!f) { f = () => setFocusedRow(i); feitos.set(i, f); }
+      return f;
+    };
+  }, [setFocusedRow]);
+  const itensCont = useMemo(() => cont.map<PosterDatum>((r, ci) => ({
+    key: r.key + ci, poster: r.meta.poster ?? null,
+    // Series cards read "Show · S2·E5" so two in-progress episodes don't collide.
+    title: r.meta.kind === 'series' && r.meta.season != null && r.meta.episode != null
+      ? `${r.meta.title} · ${t('title.sxe', { s: String(r.meta.season), e: String(r.meta.episode) })}`
+      : r.meta.title,
+    progress: r.dur > 0 ? r.pos / r.dur : undefined,
+    onEnter: () => acoes.current.onResume(r),
+    onFocus: () => { setSpot(titleSpot({ title: r.meta.title, kind: r.meta.kind, poster: r.meta.poster, play_id: r.meta.kind === 'series' ? r.meta.seriesId : r.meta.playId })); acoes.current.leaveChannel(); },
+  })), [cont, t]);
+  const itensRails = useMemo(() => rails.map((r) => r.items.map<PosterDatum>((o, ci) => ({
+    key: `${o.play_id}-${ci}`, poster: o.poster ?? null, title: o.title,
+    subtitle: o.year ?? undefined, rating: o.rating ?? null, onEnter: () => acoes.current.onOpenOwned(o),
+    // Kind tag so mixed movie+series discovery rows are legible at a glance.
+    badge: o.kind === 'series' ? t('discover.seriesTag') : undefined,
+    onFocus: () => { setSpot(titleSpot(o)); acoes.current.leaveChannel(); },
+  }))), [rails, t]);
+  const itensMyList = useMemo(() => myList.map<PosterDatum>((m) => ({
+    key: m.item_id, poster: m.poster ?? null, title: m.title, subtitle: m.year ?? undefined,
+    onEnter: () => acoes.current.onOpenMyList(m),
+    onFocus: () => { setSpot(titleSpot({ title: m.title, tmdb_id: m.tmdb_id, kind: m.kind, poster: m.poster, play_id: m.play_id, year: m.year })); acoes.current.leaveChannel(); },
+  })), [myList]);
+  const itensLembretes = useMemo(() => reminders.slice(0, 20).map<PosterDatum>((r) => {
+    const ch = chIndex.get(r.channel_id);
+    const when = horaCurta(r.start_epoch);
+    return {
+      key: `${r.channel_id}@${r.start_epoch}`, poster: r.logo ?? null, title: r.title,
+      subtitle: `${ch?.name ?? r.channel_id} · ${when}`,
+      onEnter: () => { if (ch) acoes.current.onPlayChannel(ch); },
+      onFocus: () => { setSpot({ kind: 'channel', name: ch?.name ?? r.channel_id, logo: r.logo, group: ch?.group, tvgId: ch?.tvg_id }); acoes.current.leaveChannel(); },
+    };
+  }), [reminders, chIndex]);
+  const canaisAoVivo = useMemo(() => visibleChannels.slice(0, 24), [visibleChannels]);
+  const canaisFavoritos = useMemo(() => favChannels.slice(0, 24), [favChannels]);
+  const canaisRecentes = useMemo(() => recentChannels.slice(0, 20), [recentChannels]);
+  const ehFavorito = useCallback((c: Channel) => favIds.has(channelKeyOf(c)), [favIds]);
+  const sempreFavorito = useCallback(() => true, []);
+  const focarCanal = useCallback((c: Channel) => acoes.current.focusChannel(c), []);
+  const tocarCanal = useCallback((c: Channel) => acoes.current.onPlayChannel(c), []);
+
   if (showNoIptvSetupState) {
     return (
       <div style={emptyRoot}>
@@ -468,17 +548,8 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
             <PosterRail
               railKey="cont"
               title={t('home.continue')}
-              onRowFocus={() => setFocusedRow(ROW.cont)}
-              items={cont.map<PosterDatum>((r, ci) => ({
-                key: r.key + ci, poster: r.meta.poster ?? null,
-                // Series cards read "Show · S2·E5" so two in-progress episodes don't collide.
-                title: r.meta.kind === 'series' && r.meta.season != null && r.meta.episode != null
-                  ? `${r.meta.title} · ${t('title.sxe', { s: String(r.meta.season), e: String(r.meta.episode) })}`
-                  : r.meta.title,
-                progress: r.dur > 0 ? r.pos / r.dur : undefined,
-                onEnter: () => onResume(r),
-                onFocus: () => { setSpot(titleSpot({ title: r.meta.title, kind: r.meta.kind, poster: r.meta.poster, play_id: r.meta.kind === 'series' ? r.meta.seriesId : r.meta.playId })); leaveChannel(); },
-              }))}
+              onRowFocus={aoFocarFileira(ROW.cont)}
+              items={itensCont}
             />
           </div>
         )}
@@ -498,19 +569,13 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
             Reservar enquanto AINDA NÃO SE SABE é o comportamento certo: se a
             fonte não tiver VOD, o efeito lá em cima marca `railsDone` no mesmo
             tick e este esqueleto nem chega a pintar. */}
-        {!contentReady ? <HomeSkeleton /> : rails.map((r, i) => (
+        {!contentReady ? <HomeSkeleton /> : rails.slice(0, railsMontadas).map((r, i) => (
           <div key={r.key} ref={rowRef(ROW.movies(i))}>
             <PosterRail
               railKey={`cr${i}`}
               title={railLabel(r)}
-              onRowFocus={() => setFocusedRow(ROW.movies(i))}
-              items={r.items.map<PosterDatum>((o, ci) => ({
-                key: `${o.play_id}-${ci}`, poster: o.poster ?? null, title: o.title,
-                subtitle: o.year ?? undefined, rating: o.rating ?? null, onEnter: () => onOpenOwned(o),
-                // Kind tag so mixed movie+series discovery rows are legible at a glance.
-                badge: o.kind === 'series' ? t('discover.seriesTag') : undefined,
-                onFocus: () => { setSpot(titleSpot(o)); leaveChannel(); },
-              }))}
+              onRowFocus={aoFocarFileira(ROW.movies(i))}
+              items={itensRails[i]}
             />
           </div>
         ))}
@@ -522,10 +587,10 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
           ? <RailSkeleton title={t('home.liveNow')} cardW={CHANNEL_CARD_W} cardH={CHANNEL_CARD_H} />
           : visibleChannels.length > 0 && (
           <div ref={rowRef(ROW.channels)}>
-            <Rail railIndex={0} title={t('home.liveNow')} channels={visibleChannels.slice(0, 24)} onPlay={onPlayChannel}
-              onRowFocus={() => setFocusedRow(ROW.channels)}
-              isFavorite={(c) => favIds.has(channelKeyOf(c))}
-              onItemFocus={focusChannel} blurAdult={!showAdult} />
+            <Rail railIndex={0} title={t('home.liveNow')} channels={canaisAoVivo} onPlay={tocarCanal}
+              onRowFocus={aoFocarFileira(ROW.channels)}
+              isFavorite={ehFavorito}
+              onItemFocus={focarCanal} blurAdult={!showAdult} />
           </div>
         )}
 
@@ -536,12 +601,8 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
             <PosterRail
               railKey="mlh"
               title={t('nav.myList')}
-              onRowFocus={() => setFocusedRow(ROW.mylist)}
-              items={myList.map<PosterDatum>((m) => ({
-                key: m.item_id, poster: m.poster ?? null, title: m.title, subtitle: m.year ?? undefined,
-                onEnter: () => onOpenMyList(m),
-                onFocus: () => { setSpot(titleSpot({ title: m.title, tmdb_id: m.tmdb_id, kind: m.kind, poster: m.poster, play_id: m.play_id, year: m.year })); leaveChannel(); },
-              }))}
+              onRowFocus={aoFocarFileira(ROW.mylist)}
+              items={itensMyList}
             />
           </div>
         )}
@@ -550,10 +611,10 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
           ? <RailSkeleton title={t('live.favorites')} cardW={CHANNEL_CARD_W} cardH={CHANNEL_CARD_H} />
           : showFav && (
           <div ref={rowRef(ROW.fav)}>
-            <Rail railIndex={1} title={t('live.favorites')} channels={favChannels.slice(0, 24)} onPlay={onPlayChannel}
-              onRowFocus={() => setFocusedRow(ROW.fav)}
-              isFavorite={() => true}
-              onItemFocus={focusChannel} blurAdult={!showAdult} />
+            <Rail railIndex={1} title={t('live.favorites')} channels={canaisFavoritos} onPlay={tocarCanal}
+              onRowFocus={aoFocarFileira(ROW.fav)}
+              isFavorite={sempreFavorito}
+              onItemFocus={focarCanal} blurAdult={!showAdult} />
           </div>
         )}
 
@@ -561,10 +622,10 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
           ? <RailSkeleton title={t('live.recent')} cardW={CHANNEL_CARD_W} cardH={CHANNEL_CARD_H} />
           : showRecent && (
           <div ref={rowRef(ROW.recent)}>
-            <Rail railIndex={2} title={t('live.recent')} channels={recentChannels.slice(0, 20)} onPlay={onPlayChannel}
-              onRowFocus={() => setFocusedRow(ROW.recent)}
-              isFavorite={(c) => favIds.has(channelKeyOf(c))}
-              onItemFocus={focusChannel} blurAdult={!showAdult} />
+            <Rail railIndex={2} title={t('live.recent')} channels={canaisRecentes} onPlay={tocarCanal}
+              onRowFocus={aoFocarFileira(ROW.recent)}
+              isFavorite={ehFavorito}
+              onItemFocus={focarCanal} blurAdult={!showAdult} />
           </div>
         )}
 
@@ -573,17 +634,8 @@ export function DiscoverScreen({ channels, hasVod, showNoIptvSetup, sourceLoadin
             <PosterRail
               railKey="prox"
               title={t('live.upcoming')}
-              onRowFocus={() => setFocusedRow(ROW.reminders)}
-              items={reminders.slice(0, 20).map<PosterDatum>((r) => {
-                const ch = chIndex.get(r.channel_id);
-                const when = new Date(r.start_epoch * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                return {
-                  key: `${r.channel_id}@${r.start_epoch}`, poster: r.logo ?? null, title: r.title,
-                  subtitle: `${ch?.name ?? r.channel_id} · ${when}`,
-                  onEnter: () => { if (ch) onPlayChannel(ch); },
-                  onFocus: () => { setSpot({ kind: 'channel', name: ch?.name ?? r.channel_id, logo: r.logo, group: ch?.group, tvgId: ch?.tvg_id }); leaveChannel(); },
-                };
-              })}
+              onRowFocus={aoFocarFileira(ROW.reminders)}
+              items={itensLembretes}
             />
           </div>
         )}

@@ -204,7 +204,7 @@ export function GuideGrid({ channels, sourceId, title, emptyLabel, liveLabel, in
       <div style={ruler}>
         <div style={{ position: 'absolute', top: 0, bottom: 0, left: CH_CELL_W, right: 0, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: 0, transform: `translateX(${-scrollX}px)` }}>
-            {/* `whiteSpace: 'nowrap'` — `hhmm()` uses `toLocaleTimeString`, which in a
+            {/* `whiteSpace: 'nowrap'` — `hhmm()` formats with the device locale, which in a
                 12-hour locale returns a string with a real space ("4:30 PM"); without
                 this the browser was free to wrap it onto a 2nd line, which the fixed
                 26px `ruler` height then silently clipped (looked like a cut-off row). */}

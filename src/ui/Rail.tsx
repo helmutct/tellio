@@ -11,17 +11,20 @@
  * position itself). Free mouse/trackpad scrolling is reported back to
  * `col`/focus only once it SETTLES, mirroring ChannelList's preview commit.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import type { Channel } from '../lib/types';
 import { channelIsAdult } from '../lib/genres';
 import { color, font, fontFluid, gap, motion, space } from './tokens';
-import { ChannelCard, CARD_W } from './ChannelCard';
+import { propsDoCartao } from './cartaoPulavel';
+import { ChannelCard, CARD_H, CARD_W } from './ChannelCard';
 import { RailArrow } from './RailArrow';
 import { useKeyboardAnchor } from '../lib/useKeyboardAnchor';
 import { isPointerDriven } from '../lib/inputMode';
 import { isTouchMobile } from '../webShell/deviceClass';
 import { useViewportTier } from '../webShell/useViewportTier';
+import { vizinhoNaFileira } from '../lib/vizinhoNaFileira';
+import { FILEIRA_VISIVEL } from './PosterRail';
 
 const GAP_TV = 20;
 const STEP_TV = CARD_W + GAP_TV;
@@ -43,7 +46,8 @@ function useRailMetrics(fluid: boolean, width: number) {
   }, [fluid, width]);
 }
 
-export function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFocus, isFavorite, blurAdult }: {
+/** `memo`: ver PosterRail — a Home re-renderiza a cada card focado. */
+export const Rail = memo(function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFocus, isFavorite, blurAdult }: {
   railIndex: number;
   title: string;
   channels: Channel[];
@@ -65,15 +69,22 @@ export function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFoc
   // `trackChildren` mantém `lastFocusedChild`, o que faz o foco VOLTAR ao card
   // onde o usuário estava ao reentrar na fileira — comportamento esperado numa
   // TV (Netflix/Prime fazem isso) e que sai de graça aqui.
+  //
+  // Para os lados, o vizinho é o índice ±1 — sem medir (ver PosterRail e
+  // lib/vizinhoNaFileira.ts).
+  const [col, setCol] = useState(0);
+  const resolver = useMemo(() => vizinhoNaFileira(`ch-${railIndex}`), [railIndex]);
   const { ref: railRef, focusKey: railFocusKey } = useFocusable({
     focusKey: `rail-${railIndex}`,
     trackChildren: true,
     saveLastFocusedChild: true,
     isFocusBoundary: false,
+    nextFocusResolver: resolver,
+    measureChildrenLayout: false,
+    preferredChildFocusKey: `ch-${railIndex}-${col}`,
   });
   const { width: vpWidth } = useViewportTier();
   const { gap: GAP, step: STEP, cardW } = useRailMetrics(FLUID, vpWidth);
-  const [col, setCol] = useState(0);
   const [hover, setHover] = useState(false);
   // Anchor the SCROLL to keyboard/remote-driven focus only — hovering with the
   // mouse still updates `col` live (dim/highlight), but must not yank the whole
@@ -203,7 +214,7 @@ export function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFoc
     // estão corretos, mas o custo vive no cache de layout da NORIGIN — outro
     // mecanismo, invisível no React DevTools Profiler.
     <FocusContext.Provider value={railFocusKey}>
-    <section ref={railRef} style={{ marginBottom: space.x4 }}>
+    <section ref={railRef} className="hq-fileira" style={FILEIRA_VISIVEL}>
       <h2 style={{ fontSize: FLUID ? fontFluid.h3 : font.h3, fontWeight: font.wSemi, margin: `0 0 ${FLUID ? space.md : space.lg + 6}px`, color: color.text }}>{title}</h2>
       {/* Outer wrapper does NOT scroll — the arrows are positioned against IT,
           so they stay pinned at the edges regardless of the inner container's
@@ -281,7 +292,7 @@ export function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFoc
             }),
           }}>
             {channels.map((c, ci) => (
-              <div key={`${c.tvg_id || c.name}-${ci}`}>
+              <div key={`${c.tvg_id || c.name}-${ci}`} {...propsDoCartao(ci, CARD_W, CARD_H, GAP, FLUID)}>
                 {/* ⚠️ NÃO JANELE ESTA LISTA POR FOCO. Uma tentativa (2026-09-01)
                     montava só os cards a ±24 de `col` — e como `col` é a mesma
                     variável que o `onFocus` abaixo atualiza, cada tecla desmontava
@@ -320,4 +331,4 @@ export function Rail({ railIndex, title, channels, onPlay, onRowFocus, onItemFoc
     </section>
     </FocusContext.Provider>
   );
-}
+});

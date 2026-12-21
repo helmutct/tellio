@@ -22,6 +22,7 @@ import { seriesSizeLabel } from '../lib/seriesLabel';
 import { color, font, fontFluid, gap, radius, space } from './tokens';
 import { Icon } from './Icon';
 import { Skeleton } from './Skeleton';
+import { horaCurta } from '../lib/formatoData';
 
 export type BillboardView =
   | { kind: 'title'; title: string; enr: TitleEnrichment | null; enrLoading?: boolean; posterFallback: string | null }
@@ -37,7 +38,7 @@ function qualityTag(name: string): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 function hhmm(epoch: number): string {
-  return new Date(epoch * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return horaCurta(epoch);
 }
 /** Cor de fundo estável para um título sem imagem. */
 function matiz(s: string): number {

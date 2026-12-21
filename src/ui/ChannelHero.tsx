@@ -12,6 +12,7 @@ import type { CSSProperties } from 'react';
 import type { Programme } from '../lib/types';
 import { color, font, radius, space } from './tokens';
 import { Icon } from './Icon';
+import { horaCurta } from '../lib/formatoData';
 
 /** Cheap quality tag derived from the channel name ("Globo FHD" → "FHD"). Pure
  *  display sugar so a no-EPG hero still has texture; never affects logic. */
@@ -81,7 +82,7 @@ export function ChannelHero({ name, logo, group, now, next, liveLabel, height, v
 }
 
 function fmt(epoch: number): string {
-  return new Date(epoch * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return horaCurta(epoch);
 }
 
 const fill: CSSProperties = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };

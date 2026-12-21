@@ -11,6 +11,12 @@ import { FocusButton } from './FocusButton';
 import { Icon } from './Icon';
 import { placeholderGradient, monogram } from './placeholderArt';
 import { usePlayFailure } from '../lib/playFailures';
+import { posterNoTamanho } from '../lib/tamanhoDoPoster';
+import { isTouchMobile } from '../webShell/deviceClass';
+
+/** Pixels físicos do pôster: na TV o card de 240 vira 240 (canvas 1920 escalado),
+ *  no celular ~170 CSS × densidade 3 ≈ 500. Ver lib/tamanhoDoPoster.ts. */
+const LARGURA_DO_POSTER = isTouchMobile() ? 500 : 342;
 
 // Premium 10-foot poster sizing: at 1080p the content area (~1668px after the
 // nav rail + page padding) shows ~6 of these per row — matching Netflix/Apple TV
@@ -87,7 +93,7 @@ export const PosterCard = memo(function PosterCard({
           background: placeholderGradient(title, badge), display: 'grid', placeItems: 'center',
         }}>
           {showImg
-            ? <img src={poster} alt="" loading="lazy" onError={() => setImgFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: veil ? 'blur(16px)' : 'none', transform: veil ? 'scale(1.1)' : 'none', transition: 'filter 140ms ease' }} />
+            ? <img src={posterNoTamanho(poster, LARGURA_DO_POSTER)} alt="" loading="lazy" decoding="async" onError={() => setImgFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: veil ? 'blur(16px)' : 'none', transform: veil ? 'scale(1.1)' : 'none', transition: 'filter 140ms ease' }} />
             : (
               <div style={{ display: 'grid', placeItems: 'center', gap: space.sm, padding: 10, textAlign: 'center' }}>
                 <span style={{ fontSize: 54, fontWeight: 800, letterSpacing: 1, color: 'rgba(255,255,255,0.92)', lineHeight: 1 }}>{monogram(title)}</span>

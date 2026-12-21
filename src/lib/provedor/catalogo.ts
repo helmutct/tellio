@@ -13,31 +13,46 @@ export interface Dados { movie: Parte; series: Parte }
 export interface Fileira { chave: string; titulo: string; tipo: VodContent; itens: VodItem[] }
 export interface Procurado { titulos: string[]; ano: string | null; tipo: VodContent }
 
-interface Obra { chave: string; copias: ItemCru[] }
-interface Indice { parte: Parte; obraDe: Map<string, Obra>; porChave: Map<string, Obra[]>; texto: string[]; adultas: Set<string> }
+/** `capa`: o arquivo da capa da PRIMEIRA cópia, a que decide quem entra junto. */
+export interface Obra { chave: string; copias: ItemCru[]; capa: string }
+/** `texto`: os nomes dobrados, só para a busca — montado na primeira busca. */
+interface Indice { parte: Parte; obraDe: Map<string, Obra>; porChave: Map<string, Obra[]>; texto: string[] | null; adultas: Set<string> }
 
 const POR_FILEIRA = 24;
 const MAX_BUSCA = 60;
-const arquivoDaCapa = (u: string | null) => (u ?? '').split('/').pop() ?? '';
+/** O que vem depois da última barra — sem montar um array por item, como fazia o `split`. */
+const arquivoDaCapa = (u: string | null) => (u ? u.slice(u.lastIndexOf('/') + 1) : '');
 
 /**
  * Junta cópias da mesma obra. O nome sozinho não basta: "A MÚMIA" de 1999 e a
  * de 2017 têm o mesmo nome e a lista não traz o ano. Sem uma marca de versão
  * (LEG, 4K…) que explique a repetição, capas diferentes são obras diferentes.
+ *
+ * ⚠️ Roda a cada abertura do app, sobre o catálogo inteiro (22 mil títulos na
+ * lista real). Medido na TV Xiaomi (2026-12-21), levava ~2 s e a Home esperava:
+ * o `sort` chamava `rotuloDaVersao` (várias regex) DENTRO do comparador, isto é,
+ * n·log n vezes, e o arquivo da capa era recortado a cada comparação. Agora cada
+ * coisa é calculada uma vez por item, e a ordem "sem rótulo primeiro" é uma
+ * partição — estável em qualquer motor, o que o `sort` do Chromium 69 do Tizen
+ * não garante.
  */
-function agrupar(itens: ItemCru[], tipo: VodContent): { obraDe: Map<string, Obra>; porChave: Map<string, Obra[]> } {
+export function agrupar(itens: ItemCru[], tipo: VodContent): { obraDe: Map<string, Obra>; porChave: Map<string, Obra[]> } {
   const obraDe = new Map<string, Obra>(), porChave = new Map<string, Obra[]>();
-  const ordem = tipo === 'series' ? itens : [...itens].sort((a, b) => Number(!!rotuloDaVersao(a.nome)) - Number(!!rotuloDaVersao(b.nome)));
+  let ordem = itens;
+  const rotulado = new Set<ItemCru>();
+  if (tipo === 'movie') {
+    const sem: ItemCru[] = [];
+    for (const it of itens) if (rotuloDaVersao(it.nome)) rotulado.add(it); else sem.push(it);
+    ordem = sem.concat(itens.filter((it) => rotulado.has(it)));
+  }
   for (const it of ordem) {
     const chave = chaveDaObra(it.nome) || `#${it.id}`;
     const obras = porChave.get(chave) ?? [];
+    const capa = arquivoDaCapa(it.capa);
     let obra: Obra | undefined;
-    if (tipo === 'movie') {
-      obra = obras.find((o) => arquivoDaCapa(o.copias[0].capa) === arquivoDaCapa(it.capa))
-        ?? (rotuloDaVersao(it.nome) ? obras[0] : undefined);
-    }
+    if (tipo === 'movie') obra = obras.find((o) => o.capa === capa) ?? (rotulado.has(it) ? obras[0] : undefined);
     if (obra) obra.copias.push(it);
-    else { obra = { chave, copias: [it] }; obras.push(obra); porChave.set(chave, obras); }
+    else { obra = { chave, copias: [it], capa }; obras.push(obra); porChave.set(chave, obras); }
     obraDe.set(it.id, obra);
   }
   return { obraDe, porChave };
@@ -50,7 +65,7 @@ export class Catalogo {
     const monta = (tipo: VodContent): Indice => {
       const parte = dados[tipo];
       return {
-        parte, ...agrupar(parte.itens, tipo), texto: parte.itens.map((i) => dobrar(i.nome)),
+        parte, ...agrupar(parte.itens, tipo), texto: null,
         adultas: new Set(parte.cats.filter((c) => isAdult(c.name)).map((c) => c.category_id)),
       };
     };
@@ -102,11 +117,12 @@ export class Catalogo {
   buscar(tipo: VodContent, q: string, adulto = false): VodItem[] {
     const x = this.ix[tipo], palavras = dobrar(q).split(' ').filter(Boolean);
     if (!palavras.length) return [];
+    const texto = (x.texto ??= x.parte.itens.map((i) => dobrar(i.nome)));
     let melhor = 0;
     const achados: Array<{ i: ItemCru; p: number; t: string }> = [];
     x.parte.itens.forEach((i, k) => {
       if (!adulto && this.ehAdulto(x, i)) return;
-      const t = x.texto[k];
+      const t = texto[k];
       let p = 0;
       for (const w of palavras) if (w.length > 2 ? t.includes(w) : ` ${t} `.includes(` ${w} `)) p += w.length;
       if (p > 0 && p >= melhor) { melhor = p; achados.push({ i, p, t }); }
@@ -134,8 +150,15 @@ export class Catalogo {
     for (const t of tipos) if (this.ix[t].parte.itens.some((i) => i.em > 0)) junta('recent', '', t, novos.get(t)!);
     // Acima de 9,5 a nota do provedor costuma vir de um voto só.
     for (const t of tipos) junta('top_rated', '', t, novos.get(t)!.filter((i) => i.nota >= 7.5 && i.nota <= 9.5));
+    // Os itens de cada categoria numa passada só, na mesma ordem: filtrar a lista
+    // inteira uma vez por categoria custava ~100 ms na TV.
+    const porCat = new Map(tipos.map((t) => {
+      const m = new Map<string, ItemCru[]>();
+      for (const i of novos.get(t)!) { const l = m.get(i.cat); if (l) l.push(i); else m.set(i.cat, [i]); }
+      return [t, m] as const;
+    }));
     const cats = (t: VodContent) => this.categorias(t, adulto).map((c) => () =>
-      junta(`cat:${t}:${c.category_id}`, c.name.trim(), t, novos.get(t)!.filter((i) => i.cat === c.category_id)));
+      junta(`cat:${t}:${c.category_id}`, c.name.trim(), t, porCat.get(t)!.get(c.category_id) ?? []));
     const filas = tipos.map(cats);
     for (let k = 0; k < Math.max(...filas.map((f) => f.length), 0) && out.length < 18; k++) for (const f of filas) f[k]?.();
     return out;

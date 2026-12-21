@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { init as initSpatial } from '@noriginmedia/norigin-spatial-navigation';
 import { registerRemoteKeys } from './lib/remote';
+import { medidaDeFoco } from './lib/medidaDeFoco';
 import { detectAndroidTv, precisaConsultarPonteNativa } from './lib/androidTv';
 import { setAndroidTvOverride } from './webShell/deviceClass';
 import './global.css';
@@ -63,12 +64,15 @@ async function bootstrap() {
     // deliberadamente: não atrapalha a navegação normal, só corta a fila do
     // auto-repeat. ⚠️ Não aumentar sem testar numa TV real — um valor alto
     // demais faz a navegação parecer LENTA, que é o oposto do objetivo.
+    // `layoutAdapter`: a mesma medida da Norigin com ~10× menos leituras de
+    // layout — ver lib/medidaDeFoco.ts (eram ~2.500 leituras por tecla na Home).
     initSpatial({
       debug: false,
       visualDebug: false,
       shouldFocusDOMNode: false,
       throttle: 60,
       throttleKeypresses: true,
+      layoutAdapter: medidaDeFoco,
     });
     log('spatial init');
 

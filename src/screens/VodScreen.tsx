@@ -75,6 +75,13 @@ function useGridMetrics(fluid: boolean, reserveAzBar: boolean) {
 /** A categoria e a ordem em que cada catálogo ficou, para o Voltar de uma ficha. */
 const ondeEstava = new Map<string, { cat: string; sort: Sort }>();
 
+/** A-Z sem diferenciar acento nem caixa — o mesmo que `localeCompare(b, undefined,
+ *  { sensitivity: 'base' })`, mas com UM comparador. Com as opções na chamada, o
+ *  `localeCompare` monta um `Intl.Collator` novo a CADA comparação: numa categoria
+ *  grande são dezenas de milhares, e abrir Séries na TV Xiaomi travava ~750 ms só
+ *  nisso (medido em 2026-12-21). */
+const ORDEM_AZ = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 export function VodScreen({ sourceId, content, restoreFocus, onOpen, onSwitchContent }: {
   sourceId: string;
   content: VodContent;
@@ -155,7 +162,7 @@ export function VodScreen({ sourceId, content, restoreFocus, onOpen, onSwitchCon
   const shown = useMemo(() => {
     let list = (items ?? []).filter((it) => showAdult || !it.is_adult);
     list = [...list];
-    if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    if (sort === 'az') list.sort((a, b) => ORDEM_AZ.compare(a.name, b.name));
     else list.sort((a, b) => (b.added ?? 0) - (a.added ?? 0));
     return list;
   }, [items, showAdult, sort]);

@@ -25,6 +25,7 @@ import { Icon } from '../ui/Icon';
 import { NoIptvSourceState } from '../ui/NoIptvSourceState';
 import { railHasFocus } from '../lib/remote';
 import { useT } from '../lib/i18n';
+import { horaCurta } from '../lib/formatoData';
 
 export function You({ channels, channelsPending = false, sourceId, restoreFocus, onResume, onOpenMyList, onPlayChannel, onOpenSettings }: {
   /** Depois de um Voltar: o cartaz que a pessoa tinha aberto. */
@@ -170,7 +171,7 @@ export function You({ channels, channelsPending = false, sourceId, restoreFocus,
             <PosterRail railKey="you-rem" title={t('live.upcoming')} onRowFocus={() => setFocusedRow(3)}
               items={reminders.slice(0, 30).map<PosterDatum>((r) => {
                 const ch = chIndex.get(r.channel_id);
-                const when = new Date(r.start_epoch * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const when = horaCurta(r.start_epoch);
                 return {
                   key: `${r.channel_id}@${r.start_epoch}`, poster: r.logo ?? null, title: r.title,
                   subtitle: `${ch?.name ?? r.channel_id} · ${when}`,

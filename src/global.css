@@ -181,3 +181,29 @@ img { -webkit-user-drag: none; user-select: none; }
 /* O foco visível é o do app. Sem isto o navegador pinta uma moldura laranja em
    volta do vídeo quando o foco cai na raiz (ao voltar da tela inicial da TV). */
 #root:focus { outline: none; }
+
+/* ── Fileira fora da tela: o navegador não faz layout nem desenha o miolo ──
+   Medido na TV Xiaomi (2026-12-21): a Home tem ~12 fileiras numa página de
+   ~9.500px, e cada tecla dispara de 4 a 6 animações (zoom do card, escurecer o
+   vizinho, deslizar a fileira, o destaque). Cada animação que começa ou termina
+   obriga o Chromium a refazer as camadas da página INTEIRA ("Layerize"), ~30 ms
+   por quadro. Pulando as fileiras fora da tela, ~6 ms.
+   ⚠️ `content-visibility` corta a pintura na borda da caixa. O card focado
+   cresce 9% e ganha um anel para fora da fileira (à esquerda e embaixo), então
+   a seção estica a caixa com padding e devolve com margem negativa: o layout
+   não muda e o zoom não é cortado. Ver `FILEIRA_VISIVEL` em ui/PosterRail.tsx.
+   Chromium < 85 (o Tizen) ignora e desenha tudo, como antes. O tamanho
+   lembrado (`auto`) só existe a partir do 98; antes dele vale o número. */
+.hq-fileira {
+  content-visibility: auto;
+  contain-intrinsic-size: 480px;
+  contain-intrinsic-size: auto 480px;
+}
+
+/* Um cartão de fileira fora da tela pula layout e pintura. Quais cartões, e por
+   que a largura reservada tem de ser exata: ui/cartaoPulavel.ts. */
+.hq-cartao {
+  content-visibility: auto;
+  contain-intrinsic-size: var(--cw) var(--ch);
+  contain-intrinsic-size: auto var(--cw) auto var(--ch);
+}

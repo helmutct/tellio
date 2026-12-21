@@ -7,15 +7,17 @@
  * mouse/trackpad scrolling is reported back to `col`/focus only once it
  * SETTLES. Mirrors Rail.tsx (channels) for the on-demand catalog.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { color, font, fontFluid, gap, motion, space } from './tokens';
+import { FOLGA_ALTO, FOLGA_LADO, propsDoCartao } from './cartaoPulavel';
 import { PosterCard, POSTER_H, POSTER_W } from './PosterCard';
 import { RailArrow } from './RailArrow';
 import { useKeyboardAnchor } from '../lib/useKeyboardAnchor';
 import { isPointerDriven } from '../lib/inputMode';
 import { isTouchMobile } from '../webShell/deviceClass';
 import { useViewportTier } from '../webShell/useViewportTier';
+import { vizinhoNaFileira } from '../lib/vizinhoNaFileira';
 
 export interface PosterDatum {
   key: string;
@@ -45,6 +47,16 @@ const IMG_WINDOW = 8;
 const SETTLE_MS = 120;
 const SIDE_PAD = 14;
 const FLUID = isTouchMobile();
+/** A folga onde o card focado cresce além da fileira — o padding do contêiner
+ *  de rolagem abaixo (22px embaixo, 14px à esquerda). Com `content-visibility`
+ *  (classe `hq-fileira`, ver global.css) a pintura é cortada na caixa da seção,
+ *  então ela estica até cobrir a folga e devolve com margem negativa. */
+const FOLGA_V = FOLGA_ALTO;
+const FOLGA_E = FOLGA_LADO;
+export const FILEIRA_VISIVEL = {
+  marginBottom: space.x4 - FOLGA_V, paddingBottom: FOLGA_V,
+  marginLeft: -FOLGA_E, paddingLeft: FOLGA_E,
+} as const;
 
 /** TV/desktop keeps the tuned 240×360/24px-gap density untouched. On a phone,
  *  a 240px poster is more than half the screen — nothing like Netflix/Prime's
@@ -61,7 +73,10 @@ function useRailMetrics(fluid: boolean, width: number) {
   }, [fluid, width]);
 }
 
-export function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = true }: {
+/** `memo`: a Home re-renderiza a cada card focado (o destaque do topo muda), e
+ *  sem isto TODAS as fileiras re-renderizavam junto. Quem usa precisa passar
+ *  `items` e `onRowFocus` estáveis — ver DiscoverScreen. */
+export const PosterRail = memo(function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = true }: {
   railKey: string;
   title?: string;
   items: PosterDatum[];
@@ -73,15 +88,24 @@ export function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = tru
   // Ver Rail.tsx: agrupar os focáveis desta fileira sob um contêiner registrado
   // é o que impede a Norigin de medir `getBoundingClientRect()` de TODOS os
   // focáveis da tela a cada tecla. O `railKey` já é único por fileira.
+  //
+  // E andar PARA OS LADOS não mede nada: o vizinho é o índice ±1 (ver
+  // lib/vizinhoNaFileira.ts). Ao entrar na fileira sem `lastFocusedChild`, o
+  // `preferredChildFocusKey` aponta a coluna atual — o que a Norigin acharia
+  // medindo todos os cards (o mais à esquerda, já que `col` nasce 0).
+  const [col, setCol] = useState(0);
+  const resolver = useMemo(() => vizinhoNaFileira(railKey), [railKey]);
   const { ref: railRef, focusKey: railFocusKey } = useFocusable({
     focusKey: `prail-${railKey}`,
     trackChildren: true,
     saveLastFocusedChild: true,
     isFocusBoundary: false,
+    nextFocusResolver: resolver,
+    measureChildrenLayout: false,
+    preferredChildFocusKey: `${railKey}-${col}`,
   });
   const { width } = useViewportTier();
   const { gap: GAP, step: STEP, posterW, posterH } = useRailMetrics(FLUID, width);
-  const [col, setCol] = useState(0);
   const [hover, setHover] = useState(false);
   // See Rail.tsx / lib/useKeyboardAnchor.ts: only keyboard/remote/click-driven
   // focus changes should scroll the rail — mouse hover must not.
@@ -184,7 +208,7 @@ export function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = tru
 
   return (
     <FocusContext.Provider value={railFocusKey}>
-    <section ref={railRef} style={{ marginBottom: space.x4 }}>
+    <section ref={railRef} className="hq-fileira" style={FILEIRA_VISIVEL}>
       {title ? <h2 style={{ fontSize: FLUID ? fontFluid.h3 : font.h3, fontWeight: font.wSemi, margin: `0 0 ${FLUID ? space.md : space.lg + 6}px`, color: color.text }}>{title}</h2> : null}
       {/* Outer wrapper does NOT scroll — arrows pinned against IT (see Rail.tsx). */}
       <div
@@ -217,7 +241,7 @@ export function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = tru
             }),
           }}>
             {items.map((it, ci) => (
-              <div key={it.key}>
+              <div key={it.key} {...propsDoCartao(ci, POSTER_W, POSTER_H, GAP, FLUID)}>
                 <PosterCard
                   focusKey={`${railKey}-${ci}`}
                   poster={it.poster}
@@ -245,4 +269,4 @@ export function PosterRail({ railKey, title, items, onRowFocus, edgeColumn = tru
     </section>
     </FocusContext.Provider>
   );
-}
+});

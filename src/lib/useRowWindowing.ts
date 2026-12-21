@@ -123,13 +123,28 @@ export function useRowWindowing() {
     return () => { ro.disconnect(); cancelAnimationFrame(rafRef.current); };
   }, [focusedRow, reancorar]);
 
-  /** ref callback for the row wrapper at `index`. */
-  const rowRef = useCallback((index: number) => (el: HTMLElement | null) => {
-    if (el) rowRefs.current.set(index, el); else rowRefs.current.delete(index);
-    // ⚠️ O ELEMENTO DA FILEIRA FOCADA PODE SER SUBSTITUÍDO (esqueleto → real) sem
-    // `focusedRow` mudar. Quando isso acontece, o observer acima ainda aponta
-    // para o nó velho — re-ancorar aqui cobre essa troca.
-    if (el && index === focusedRef.current) reancorar();
+  /** ref callback for the row wrapper at `index`.
+   *
+   *  ⚠️ A MESMA FUNÇÃO para o mesmo índice, sempre. Uma closure nova a cada
+   *  chamada fazia o React desligar e religar a ref de TODAS as fileiras a cada
+   *  render da tela — e a da fileira focada re-ancorava, lendo `offsetTop` num
+   *  layout sujo. Na Home isso era duas leituras forçadas de layout por tecla
+   *  (medido na TV Xiaomi, 2026-12-21), porque a Home re-renderiza a cada card
+   *  focado. Com a função estável, o React só chama a ref quando o NÓ muda. */
+  const refsFeitas = useRef(new Map<number, (el: HTMLElement | null) => void>());
+  const rowRef = useCallback((index: number) => {
+    let feita = refsFeitas.current.get(index);
+    if (!feita) {
+      feita = (el: HTMLElement | null) => {
+        if (el) rowRefs.current.set(index, el); else rowRefs.current.delete(index);
+        // ⚠️ O ELEMENTO DA FILEIRA FOCADA PODE SER SUBSTITUÍDO (esqueleto → real) sem
+        // `focusedRow` mudar. Quando isso acontece, o observer acima ainda aponta
+        // para o nó velho — re-ancorar aqui cobre essa troca.
+        if (el && index === focusedRef.current) reancorar();
+      };
+      refsFeitas.current.set(index, feita);
+    }
+    return feita;
   }, [reancorar]);
 
   return { focusedRow, setFocusedRow, rowRef };

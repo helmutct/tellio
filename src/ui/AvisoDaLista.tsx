@@ -6,6 +6,7 @@ import { avisoDaConta } from '../lib/provedor/validade';
 import { useAgora } from '../lib/useAgora';
 import { isTouchMobile } from '../webShell/deviceClass';
 import { Icon } from './Icon';
+import { formatarData } from '../lib/formatoData';
 
 const FLUID = isTouchMobile();
 const MOSTRA_MS = 15_000;
@@ -23,15 +24,21 @@ export function useLista() {
 export function avisoDaLista(t: ReturnType<typeof useT>, soParada = false): string | null {
   const l = lerLista(), a = avisoDaConta(l, Date.now() / 1000);
   if (!a || (soParada && a === 'vencendo')) return null;
-  const date = l?.vence ? new Date(l.vence * 1000).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long' }) : '';
+  const date = l?.vence ? formatarData(l.vence, getLocale(), { day: 'numeric', month: 'long' }) : '';
   return a === 'vencendo' ? t('list.expiresOn', { date }) : a === 'vencida' ? t('list.expiredOn', { date })
     : t(a === 'inativa' ? 'list.errInactive' : 'list.errRefused');
 }
 
+/** O aviso espera a abertura passar: montar o primeiro formatador de data de um
+ *  idioma custa ~140 ms na TV Xiaomi, e na abertura isso atrasava a Home. */
+const ESPERA_MS = 4_000;
+
 export function AvisoDaLista() {
   const t = useT();
   useLista(); useAgora();
-  const texto = avisoDaLista(t);
+  const [cedo, setCedo] = useState(true);
+  useEffect(() => { const id = setTimeout(() => setCedo(false), ESPERA_MS); return () => clearTimeout(id); }, []);
+  const texto = cedo ? null : avisoDaLista(t);
   const [visivel, setVisivel] = useState(false);
   useEffect(() => {
     if (!texto) { setVisivel(false); return; }

@@ -1,3 +1,7 @@
+/** Só caracteres ASCII (inclui a string vazia). */
+// eslint-disable-next-line no-control-regex -- o intervalo ASCII inteiro, de propósito
+export const SO_ASCII = /^[\x00-\x7f]*$/;
+
 /**
  * Text folding for accent-insensitive search/match. The on-screen keyboard has no
  * accented keys, so a user types "caze" expecting to find "Cazé TV"; a plain
@@ -5,7 +9,12 @@
  * lowercase, Unicode-safe) so "caze" matches "Cazé", "sao" matches "São", etc.
  */
 export function foldText(s: string): string {
-  return (s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const t = s || '';
+  // Atalho: em ASCII puro o NFKD não muda nada e não há marca a tirar, então
+  // basta a caixa. Mesmo resultado, e é o caso de ~95% dos nomes de uma lista
+  // IPTV: na abertura do catálogo (22 mil títulos, TV Xiaomi) isto pesava.
+  if (SO_ASCII.test(t)) return t.toLowerCase();
+  return t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 
