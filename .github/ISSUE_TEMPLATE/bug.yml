@@ -1,0 +1,39 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste your list link, username, password or server address here.** Anyone can read issues.
+        If the problem only happens with your provider, describe it in words.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can, reproduce it with the demo panel (`npm run demo`).
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: e.g. Xiaomi Mi TV Stick, Android 11 / Galaxy S23, Android 15
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tellio version
+      description: The release you installed (Android shows it in Settings → Apps → Tellio).
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue contains no list link, username, password or server address.
+          required: true

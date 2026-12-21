@@ -17,6 +17,25 @@ function flattenWebIndex() {
   };
 }
 
+/**
+ * `npm run dev:web` serves the project root, whose `index.html` is the TIZEN
+ * page (it loads Samsung's `webapis.js` and breaks in a browser). Every page
+ * navigation — `/`, or a deep link such as `/series` after a reload — gets the
+ * web entry instead. Assets and modules are untouched.
+ */
+function devWebEntry() {
+  return {
+    name: 'dev-web-entry',
+    configureServer(server: { middlewares: { use: (fn: (req: { method?: string; url?: string; headers: Record<string, string | string[] | undefined> }, res: unknown, next: () => void) => void) => void } }) {
+      server.middlewares.use((req, _res, next) => {
+        const accept = String(req.headers.accept ?? '');
+        if (req.method === 'GET' && accept.includes('text/html') && !/\.\w+($|\?)/.test(req.url ?? '')) req.url = '/web/index.html';
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root: '.',
   base: '/',
@@ -24,7 +43,7 @@ export default defineConfig({
   define: {
     __TELLIO_PLATFORM__: JSON.stringify('web'),
   },
-  plugins: [react(), flattenWebIndex()],
+  plugins: [react(), flattenWebIndex(), devWebEntry()],
   build: {
     target: 'es2020',
     outDir: 'dist-web',

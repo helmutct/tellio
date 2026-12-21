@@ -27,7 +27,7 @@ import { vodPlay, fetchVodInfo, fetchSeriesDetail } from './lib/vod';
 import { esquecerTudo, trocarLista } from './lib/trocarLista';
 import { useControle } from './lib/controle/useControle';
 import type { Acao } from './lib/controle/protocolo';
-import { getLocale, useT } from './lib/i18n';
+import { getLocale, t as traduzir, useT } from './lib/i18n';
 import type {
   Channel, MediaEnvelope, OwnedTitle, Programme, SeriesEpisode, UserSource, VodContent, VodItem, VodVersion,
 } from './lib/types';
@@ -143,7 +143,7 @@ function vodErrCode(e: unknown): PlayerErrorCode {
 
 /** Todos os episódios em ordem, para "próximo" atravessar o fim da temporada. */
 function nomeDoEpisodio(serie: string, t?: number | null, e?: number | null, titulo?: string): string {
-  return [serie, t != null && e ? `T${t}·E${e}` : '', titulo].filter(Boolean).join(' · ');
+  return [serie, t != null && e ? traduzir('title.sxe', { s: String(t), e: String(e) }) : '', titulo].filter(Boolean).join(' · ');
 }
 function filaDeEpisodios(t: Record<string, SeriesEpisode[]>): SeriesEpisode[] {
   return Object.keys(t).sort((a, b) => Number(a) - Number(b)).flatMap((k) => t[k]);
