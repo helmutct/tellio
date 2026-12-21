@@ -56,6 +56,11 @@ and series are indexed on the device once a day, so search stays instant.
 Download the APK from [the latest release](../../releases/latest). One APK
 serves Android TV and phones (Android 7 or newer).
 
+To get updates automatically, use [Obtainium](https://github.com/ImranR98/Obtainium),
+a free app that installs and updates apps straight from their GitHub releases:
+in Obtainium, tap **Add App**, paste `https://github.com/helmutct/tellio` and
+tap **Add**.
+
 On a TV, the easiest way is to sideload with `adb` from a computer on the same
 network (turn on developer options and network debugging on the TV first):
 
