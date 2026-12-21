@@ -107,8 +107,17 @@ A release build (`npm run build:apk`) needs your own signing key in
 `android/keystore.properties` as `TELLIO_KEYSTORE_PASSWORD=…`. Both are
 ignored by git.
 
+### Samsung TVs (Tizen) — help wanted
+
 There is also a Samsung Tizen build (`npm run build`). It compiles and passes
-the tests, but it is not tested on a TV.
+the tests, but it has not run on a Samsung TV since Tellio stopped using a
+server. It also lacks the QR set-up and the phone remote, which today exist
+only in the Android app, so on Tizen the list is typed with the TV remote.
+
+Samsung only installs apps from outside its store in developer mode, with a
+certificate made for that TV, so there is no ready-made `.wgt` to download.
+If you have a Samsung TV and the Tizen SDK, try it and open an issue or a pull
+request with what you find.
 
 ## Contributing
 
