@@ -84,6 +84,15 @@ Tellio takes two kinds of list:
 
 Stalker portals (the kind made for MAG set-top boxes, which log in with a MAC address) are not supported.
 
+### Amazon Fire TV
+
+Fire TV sticks and Fire TV smart TVs with Fire OS 6, 7 or 8 (2018 and later) can
+install the APK: turn on **Apps from Unknown Sources** for the Downloader app,
+then open the APK link from the latest release in Downloader. Older sticks on
+Fire OS 5, and the Vega OS sticks sold since late 2025, can't install APKs.
+Fire TV is not tested yet; changing the TV volume from the phone may not work
+there. Reports are welcome.
+
 ## Try it without a list
 
 The repository has a demo panel with legal content, so you can run the app
