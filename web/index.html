@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#09090b" />
+    <title>Tellio</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <style>
+      /* Dark base fallback so html/body never show through as the browser's
+         default white. The Tizen entry (index.html) has this same inline rule;
+         it was missing here, so whenever #root/.hq-stage turn `transparent`
+         (global.css's `html.tv-playing` rule — set while browsing the TV
+         channel list with a live preview active, not just during full
+         playback) the raw white body showed through instead of a themed
+         background, e.g. on the channel-selection screen. */
+      html, body, #root { margin: 0; height: 100%; background: #09090B; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    // `node` is here for the *.test.ts files only (`node:test` +
+    // `node:assert`), which run under tsx and never ship in a bundle. App code
+    // must not reach for Node APIs — this is a browser/TV target — but with
+    // `types` set explicitly, omitting it makes every test file a type error.
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src"]
+}

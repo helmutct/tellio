@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+    </style>
+
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <!-- `android:background` is not a valid window-level style attribute (typo
+             for `android:windowBackground`) so it was silently ignored, leaving this
+             theme's actual window background at AppCompat's light-theme default.
+             Since MainActivity keeps this theme applied for its whole lifetime (it
+             is never swapped for a "post-launch" theme), that default gray/white
+             showed through any transparent gap in the app — most visibly as gray
+             letterboxing bars around 16:9 video on a portrait phone screen, instead
+             of the app's actual near-black brand background (matches
+             capacitor.config.ts's backgroundColor). -->
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowBackground">#09090b</item>
+        <!-- A tela de abertura do sistema (Android 12+): fundo do app e o símbolo. -->
+        <item name="windowSplashScreenBackground">#09090b</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

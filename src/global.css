@@ -1,0 +1,183 @@
+/*
+ * Global stylesheet for the TV app. Imported once in main.tsx; vite-plugin-
+ * singlefile inlines it into index.html. Holds the brand CSS variables (mirroring
+ * src/ui/tokens.ts — the Tellio brand), Inter, keyframes, utilities.
+ *
+ * PERFORMANCE — runs on a 2020 Tizen 5.5 / Chromium ~69 panel (weak GPU). Every
+ * animation here uses ONLY transform + opacity (compositor thread). We never
+ * animate box-shadow, filter/blur, border-radius, or layout, and avoid
+ * backdrop-filter (the web app's glassmorphism blur is dropped here on purpose —
+ * brand consistency comes from color, not blur, which would jank the panel).
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #09090b;
+  --bg-raise: #111113;
+  --surface: #111113;
+  --surface-hi: #1a1a1e;
+  --surface-elevated: #232326;
+  --surface-active: rgba(139,92,246, 0.16);
+  --accent: #8B5CF6;
+  --accent-bright: #A78BFA;
+  --text: #ffffff;
+  --text-sec: #9ca3af;
+  --text-muted: #6b7280;
+  --live: #34d399;
+  --warn: #fbbf24;
+  --error: #f87171;
+  --border: #1e1e22;
+  --border-hi: #2a2a2e;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  /* Safety net for the trackpad "swipe = browser Back" gesture (macOS Chrome/
+     Safari): every individual horizontal-scroll rail already sets its own
+     `overscroll-behavior-x: contain` (see Rail.tsx/PosterRail.tsx/Tv.tsx/
+     TitleScreen.tsx) so reaching a rail's edge never chains up here — this is
+     just the fallback for the document itself, since `overflow:hidden` above
+     stops normal scroll but does NOT stop that separate OS-level gesture. */
+  overscroll-behavior-x: none;
+}
+/* Cinematic brand backdrop (static gradient — never animated). The `html`
+   prefix raises specificity above index.html's boot-screen solid background. */
+html #root { background: radial-gradient(1300px 780px at 50% -12%, rgba(139,92,246, 0.12), #09090b 56%); }
+
+/* During playback the native AVPlay video renders on a HARDWARE PLANE BEHIND the
+   web page (webapis.avplay) — so the page MUST be transparent over it or the
+   picture is hidden and you get "audio plays, screen black". `.tv-playing` is set
+   on <html> only while the full-screen player is mounted; the OSD draws its own
+   bottom scrim, so nothing else needs a background here. !important beats both the
+   global #root gradient above and index.html's inline boot background. */
+html.tv-playing,
+html.tv-playing body,
+html.tv-playing #root { background: transparent !important; }
+/* Browser build only (see webShell/Stage.tsx): `.hq-stage` is the fixed,
+   full-viewport letterboxing wrapper the web build renders everything inside
+   (sits INSIDE #root — the #root transparency rule above doesn't reach it).
+   ALWAYS opaque, `!important` included on purpose: this is the one background
+   in the whole tree that must NEVER go transparent, in any state, because it
+   spans the FULL viewport including the letterbox bars outside the 16:9
+   canvas (see `.hq-canvas` below) — if this one ever turned transparent with
+   nothing else painting behind it, the raw browser white would show through
+   everywhere the canvas doesn't cover. Kept here (not inline in Stage.tsx) so
+   it lives next to the `.hq-canvas` rule below and both intents stay together. */
+.hq-stage { background: var(--bg) !important; }
+/* The 1920x1080 scaled box INSIDE `.hq-stage` that the video's on-screen rect
+   is always computed against (browserVideo.ts `applyRect()`, Stage.tsx). The
+   browser <video> element sits BEHIND this whole React tree (fixed, z-index 0,
+   mounted before #root in the DOM), so unlike Tizen's hardware plane, this
+   wrapper's own opaque background was silently hiding the picture the entire
+   time playback was live: hls.js decoded real frames (confirmed via canvas
+   sampling) while the viewer only ever saw black. Only THIS inner box needs to
+   open up during playback — never `.hq-stage` itself (see above): the video's
+   rect can never extend into the letterbox bars, so making the outer wrapper
+   transparent too only ever exposed raw white there, never showed useful video. */
+html.tv-playing .hq-canvas { background: transparent !important; }
+/* No Android quem está atrás da página é o player nativo, preto: o palco tem que
+   abrir, ou a imagem some e fica só o som. */
+html.hq-nativo.tv-playing .hq-stage { background: transparent !important; }
+/* Fluid mode (`Stage.tsx`'s touch/mobile path) has no separate `.hq-canvas`
+   inner box — `.hq-stage-fluid` IS the whole video-hosting layer, so it must
+   open up itself during playback (same reasoning as `.hq-canvas` above). */
+html.tv-playing .hq-stage-fluid { background: transparent !important; }
+::-webkit-scrollbar { display: none; }
+img { -webkit-user-drag: none; user-select: none; }
+
+/* ---- keyframes (transform/opacity only) ---- */
+@keyframes hq-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes hq-spin  { to { transform: rotate(360deg); } }
+@keyframes hq-shimmer { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes hq-route-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hq-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hq-blink { 0%, 45% { opacity: 1; } 55%, 100% { opacity: 0; } }
+/* Ambient "alive, working" breathing — for the windowed preview while a glance
+   loads. Gentler than a spinner (right for a low-commitment pass-by), GPU-safe. */
+@keyframes hq-breathe { 0%, 100% { opacity: 0.5; transform: scale(0.985); } 50% { opacity: 1; transform: scale(1); } }
+/* Nav item appearing (a source-dependent destination like Movies/Series resolving
+   after the source loads) — a gentle fade + rise so it reads as intentional, never
+   a hard pop-in. GPU-safe (opacity/transform only). */
+@keyframes hq-nav-in { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ---- utilities ---- */
+.hq-route-in { animation: hq-route-in 170ms cubic-bezier(0, 0, 0.2, 1) both; }
+.hq-caret { animation: hq-blink 1s steps(1) infinite; }
+.hq-fade-in { animation: hq-fade-in 200ms ease both; }
+.hq-breathe { animation: hq-breathe 1800ms ease-in-out infinite; }
+.hq-nav-in { animation: hq-nav-in 260ms cubic-bezier(0, 0, 0.2, 1) both; }
+
+/* Flexbox `gap` does NOT exist on the TV's Chromium ~69 (it shipped in Chromium
+   84) — it collapses to ZERO, cramping every flex row/column. These utilities
+   emulate gap with the owl selector (adjacent-sibling margin), which DOES work.
+   Use `.hq-row`/`.hq-col` instead of `display:flex; gap:X`; set `--g` inline for a
+   non-default gap. (CSS Grid `gap` is fine on Ch69 — leave grid as-is.) */
+.hq-row { display: flex; align-items: center; }
+.hq-row > * + * { margin-left: var(--g, 12px); }
+.hq-col { display: flex; flex-direction: column; }
+.hq-col > * + * { margin-top: var(--g, 12px); }
+.hq-wrap { flex-wrap: wrap; }
+/* Margin-only variants — for RETROFITTING existing inline flex styles without
+   disturbing their display/direction/alignment: keep the inline style as-is,
+   just drop `gap` and add this class (+ `--g:<n>px` inline when ≠ 12). `.hq-gx`
+   = horizontal row, `.hq-gy` = vertical column. */
+.hq-gx > * + * { margin-left: var(--g, 12px); }
+.hq-gy > * + * { margin-top: var(--g, 12px); }
+
+.hq-spinner {
+  width: 56px; height: 56px; border-radius: 999px;
+  border: 5px solid rgba(139,92,246, 0.18);
+  border-top-color: var(--accent);
+  animation: hq-spin 900ms linear infinite;
+}
+
+.hq-skeleton { position: relative; overflow: hidden; background: var(--surface-hi); border-radius: var(--radius-md); }
+.hq-skeleton::after {
+  content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
+  animation: hq-shimmer 1300ms ease-in-out infinite;
+}
+
+.hq-scrim {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.5) 35%, transparent 100%);
+}
+
+/* Channel card — the focused one BRIGHTENS (surface + logo well lift) the way
+   Netflix/Prime/Apple TV cards do, instead of relying on a hard ring alone. Base
+   look lives here (not inline) so the [data-focused] override actually wins; the
+   accent ring + scale come from FocusButton. Repaints once into the focused
+   element's own layer (will-change), so it stays smooth on the panel. */
+.hq-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  /* ⚠️ SEM TRANSITION AQUI, DE PROPÓSITO. `background` e `border-color` não são
+     compositáveis: animá-las custa um REPAINT por frame, e isso acontecia em
+     DOIS cards (o que perde e o que ganha o foco) a CADA tecla do controle —
+     contradizendo a política declarada no topo deste arquivo ("only transform +
+     opacity"). O `transform: scale` do FocusButton já dá o feedback de foco no
+     compositor; ao lado dele, a troca de cor instantânea é imperceptível. */
+}
+/* Thumbnail well: a subtle top-lit gradient gives the logo a surface to sit on
+   (a flat black well looks lifeless); it brightens on focus to match the card. */
+.hq-card-logo {
+  background: linear-gradient(180deg, #17181f 0%, #0e0f13 100%);
+  /* Idem — e pior: transicionar um GRADIENTE repinta o gradiente inteiro a cada
+     frame. Era a animação mais cara no caminho de uma tecla. */
+}
+[data-focused] .hq-card { background: var(--surface-elevated); border-color: var(--border-hi); }
+[data-focused] .hq-card-logo { background: linear-gradient(180deg, #222430 0%, #14151b 100%); }
+
+/* O foco visível é o do app. Sem isto o navegador pinta uma moldura laranja em
+   volta do vídeo quando o foco cai na raiz (ao voltar da tela inicial da TV). */
+#root:focus { outline: none; }

@@ -1,0 +1,100 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "io.github.helmutct.tellio"
+    compileSdk = 36
+    defaultConfig {
+        applicationId "io.github.helmutct.tellio"
+        minSdk = 24
+        targetSdk = 36
+        versionCode 3
+        versionName "2.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            // Read from android/keystore.properties, which is gitignored along
+            // with the .jks itself. The keystore IS the app's identity: Android
+            // refuses an update signed by a different key, so committing it
+            // would let anyone ship a malicious update and losing it strands
+            // the app with no upgrade path.
+            //
+            // Absent on a fresh clone or in CI, and that must not break the
+            // DEBUG build — `assembleDebug` has to keep working for anyone who
+            // has not been given the signing material.
+            def props = file('../keystore.properties')
+            if (props.exists()) {
+                def p = new Properties()
+                props.withInputStream { p.load(it) }
+                storeFile file('tellio-release.jks')
+                storePassword p['TELLIO_KEYSTORE_PASSWORD']
+                keyAlias p['TELLIO_KEY_ALIAS'] ?: 'tellio'
+                keyPassword p['TELLIO_KEYSTORE_PASSWORD']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Only when the material is present — otherwise Gradle fails the
+            // whole configuration phase, taking the debug build down with it.
+            if (file('../keystore.properties').exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+
+    // Native ExoPlayer (Media3) — plays HLS/DASH/progressive streams OUTSIDE the
+    // WebView's Chromium engine, so CORS / mixed-content rules (which force the
+    // bunny.net relay on browsers/Tizen-web/desktop) simply don't apply here,
+    // same as Tizen's native AVPlay. See ExoPlayerPlugin.kt.
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.4.1"
+    implementation "androidx.media3:media3-exoplayer-dash:1.4.1"
+    implementation "androidx.media3:media3-ui:1.4.1"
+    // Lets ExoPlayerPlugin build its HTTP data source on a per-player OkHttpClient
+    // with a scoped (non-global) permissive TrustManager, so self-signed/invalid
+    // TLS certs on user-supplied IPTV origins (extremely common) don't force
+    // playback to fall back to the bunny.net relay the way they do on the
+    // web/Tizen builds (Chromium's TLS validation there can't be bypassed at
+    // all). See ExoPlayerPlugin.kt's insecureOkHttpClient for the full rationale.
+    implementation "androidx.media3:media3-datasource-okhttp:1.4.1"
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.3.20"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

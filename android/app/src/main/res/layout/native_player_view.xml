@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  surface_type="texture_view": ExoPlayer's PlayerView defaults to a raw
+  SurfaceView for the video plane, which is the most power-efficient option
+  but has a well-known downside — the OS destroys and recreates its graphics
+  buffer whenever the view is resized (e.g. every device rotation, since we
+  resize this view's LayoutParams to match the new screen dimensions), which
+  shows up as a visible black/gray flash. Big video apps (Netflix, YouTube)
+  avoid this by using a TextureView instead for exactly this reason: it's a
+  regular GPU-composited layer like any other View, so resizing it is a plain
+  smooth layout change with no surface teardown. Slightly more overhead than
+  SurfaceView, and TextureView can't render DRM-protected (Widevine L1)
+  content — not a concern here since this app has no protected-content
+  requirement.
+-->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/native_player_view"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:surface_type="texture_view"
+    app:use_controller="false" />

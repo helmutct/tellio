@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tizen TV Web Application manifest for Tellio / Adi.
+
+  KEY POINTS:
+  - <access origin="*">: o app fala direto com o provedor da pessoa, qualquer que
+    seja o endereço. Não há servidor nosso.
+  - tv.inputdevice → register the remote's media/colour/number keys.
+  - The app is a single-page Vite/React build; `content src` points at the bundle.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets"
+        xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://github.com/helmutct/tellio"
+        version="0.1.0"
+        viewmodes="maximized">
+  <name>Tellio</name>
+  <description>Live TV, movies and series from your own IPTV list.</description>
+  <author>Tellio</author>
+
+  <content src="index.html"/>
+  <icon src="icon.png"/>
+
+  <!-- Arbitrary IPTV provider hosts (the home-network fetch path). -->
+  <access origin="*" subdomains="true"/>
+
+  <!-- Privileges -->
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <!-- systeminfo + productinfo: read the panel's REAL physical resolution so the
+       video plane (a hardware overlay addressed in PHYSICAL panel pixels) can be
+       scaled to match the DOM's fixed 1920 logical canvas. Without these, the
+       systeminfo DISPLAY query returns a bogus value and productinfo throws. -->
+  <tizen:privilege name="http://tizen.org/privilege/systeminfo"/>
+  <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+
+  <tizen:application id="tellioTV01.Tellio"
+                     package="tellioTV01"
+                     required_version="5.5"/>
+
+  <tizen:profile name="tv"/>
+
+  <!-- Full-screen, landscape; allow mixed content so http IPTV segments play. -->
+  <tizen:setting screen-orientation="landscape"
+                 context-menu="disable"
+                 background-support="disable"
+                 encryption="disable"
+                 install-location="auto"
+                 hwkey-event="enable"/>
+</widget>

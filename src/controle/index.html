@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#09090b" />
+<link rel="icon" href="data:," />
+<title>Tellio</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #09090b; color: #fff; font: 17px/1.5 system-ui, -apple-system, Roboto, sans-serif; }
+  main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  [hidden] { display: none !important; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 8px 0 6px; }
+  p { margin: 0 0 12px; color: #a1a7b3; }
+  label { display: block; margin-top: 12px; font-size: 14px; color: #a1a7b3; }
+  input { display: block; width: 100%; margin-top: 5px; padding: 13px 14px; font: inherit; font-size: 17px; color: #fff; background: #151518; border: 1px solid #34343a; border-radius: 12px; }
+  button { font: inherit; color: #fff; background: #1d1d21; border: 0; border-radius: 14px; padding: 13px 16px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button:active { background: #33333a; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #A78BFA; outline-offset: 2px; }
+  button.forte { background: #7C3AED; font-weight: 700; width: 100%; margin-top: 18px; }
+  button:disabled { opacity: .55; }
+  ol { margin: 0 0 4px; padding-left: 22px; } li { margin-bottom: 10px; } a { color: #A78BFA; }
+  #tmdbAviso { margin: 10px 0 0; font-size: 15px; } #tmdbAviso.mau { color: #f87171; } #tmdbAviso.bom { color: #34d399; } .dica { font-size: 14px; margin-top: 14px; }
+  #aviso { min-height: 26px; font-size: 15px; margin: 10px 0 4px; }
+  #aviso.mau { color: #f87171; } #aviso.bom { color: #34d399; }
+  #agora { min-height: 52px; margin: 2px 0 12px; }
+  #agora b { display: block; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #agora span { color: #a1a7b3; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .setas { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: min(100%, 300px); aspect-ratio: 1; margin: 18px auto; border-radius: 50%; overflow: hidden; background: #17171a; }
+  .setas button { background: transparent; border-radius: 0; font-size: 24px; padding: 0; }
+  .setas button:active { background: #2a2a30; }
+  .setas .ok { background: #7C3AED; border-radius: 50%; font-weight: 700; font-size: 22px; }
+  .fila { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 10px; }
+  .fila button { padding: 13px 4px; white-space: nowrap; }
+  details { margin-top: 24px; border-top: 1px solid #232327; padding-top: 12px; }
+  summary { padding: 8px 0; color: #a1a7b3; cursor: pointer; }
+  @media (orientation: landscape) and (max-height: 500px) { .setas { width: 200px; margin: 8px auto; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="parado" hidden><h1 data-t="codigo"></h1><p data-t="codigoCorpo"></p></section>
+  <section id="controle" hidden>
+    <div id="agora"><b></b><span></span></div>
+    <input id="busca" type="search" maxlength="40" autocomplete="off" autocapitalize="none" data-ph="busca" />
+    <div class="setas">
+      <i></i><button data-k="cima" data-al="cima">▲</button><i></i>
+      <button data-k="esquerda" data-al="esquerda">◀</button><button class="ok" data-k="ok">OK</button><button data-k="direita" data-al="direita">▶</button>
+      <i></i><button data-k="baixo" data-al="baixo">▼</button><i></i>
+    </div>
+    <div class="fila"><button data-k="voltar" data-t="voltar"></button><button data-a="mudo" data-t="mudo"></button></div>
+    <div class="fila" id="tocando" hidden><button data-a="recuar" class="vod">−10 s</button><button data-a="canal-" class="vivo" data-t="canalMenos"></button><button data-a="tocar" id="tocar"></button><button data-a="canal+" class="vivo" data-t="canalMais"></button><button data-a="avancar" class="vod">+10 s</button></div>
+    <div class="fila"><button data-a="volume-" data-t="volMenos"></button><button data-a="volume+" data-t="volMais"></button></div>
+  </section>
+  <p id="aviso" role="status"></p>
+  <section id="lista" hidden>
+    <h1 data-t="lista"></h1><p data-t="listaCorpo"></p>
+    <form id="form" autocomplete="off">
+      <label><span data-t="link"></span><input name="link" type="url" autocapitalize="none" spellcheck="false" /></label>
+      <p style="margin:20px 0 0" data-t="ou"></p>
+      <label><span data-t="servidor"></span><input name="servidor" type="text" inputmode="url" autocapitalize="none" spellcheck="false" /></label>
+      <label><span data-t="usuario"></span><input name="usuario" autocapitalize="none" spellcheck="false" /></label>
+      <label><span data-t="senha"></span><input name="senha" type="password" autocomplete="off" /></label>
+      <button class="forte" data-t="usar"></button>
+    </form>
+  </section>
+  <details id="tmdbBloco" hidden>
+    <summary data-t="tmdbTitulo"></summary>
+    <p id="tmdbTem" data-t="tmdbTem" hidden></p>
+    <div id="tmdbPassos">
+      <p data-t="tmdbCorpo"></p>
+      <ol><li><a id="tmdbLink" target="_blank" rel="noreferrer" data-t="tmdb1"></a></li><li data-t="tmdb2"></li><li data-t="tmdb3"></li></ol>
+    </div>
+    <form id="tmdb" autocomplete="off"><label><span data-t="tmdb"></span><input name="chave" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" /></label><p id="tmdbAviso" role="status"></p><button class="forte" data-t="salvar"></button></form>
+    <p class="dica" data-t="tmdbDica"></p>
+  </details>
+  <details id="mais" hidden>
+    <summary data-t="mais"></summary>
+    <button id="trocar" class="forte" style="background:#1d1d21" data-t="trocar"></button>
+    <button id="levar" class="forte" style="background:#1d1d21" data-t="levar" hidden></button>
+  </details>
+</main>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

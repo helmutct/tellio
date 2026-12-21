@@ -1,0 +1,13 @@
+# Secret scan, run in CI (.github/workflows/ci.yml). A false positive goes in
+# the allowlist below WITH the reason written next to it; never disable a rule.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Confirmed false positives"
+paths = ['''package-lock\.json$''']
+regexes = [
+  # localStorage key names, versioned with -vN: labels, not credentials.
+  '''^tellio-[a-z-]+-v\d+$''',
+]

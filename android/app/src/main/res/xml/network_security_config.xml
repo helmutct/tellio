@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  IPTV channel/VOD sources are frequently plain http:// origins (not under our
+  control — third-party providers). Android blocks ALL cleartext (non-TLS)
+  traffic by default since API 28, which made ExoPlayer throw
+  CleartextNotPermittedException and silently fail playback for any http://
+  stream. base-config here re-allows cleartext app-wide (this app is a video
+  player for arbitrary user-supplied IPTV sources, not a web app with a fixed
+  trusted backend list, so a domain-by-domain allowlist isn't practical).
+  TLS-verified HTTPS traffic is unaffected either way.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

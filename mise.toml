@@ -1,0 +1,7 @@
+# Toolchain pin. The Android build needs JDK 21 (Gradle 8.14 does not read
+# newer class files). Gradle does not follow mise shims, so point JAVA_HOME at it:
+#
+#   JAVA_HOME="$(mise where java@21.0.2)" npm run build:apk
+[tools]
+java = "21.0.2"
+node = "22"

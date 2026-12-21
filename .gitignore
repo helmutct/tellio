@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.wgt
+.DS_Store
+dist-web/
+.env
+.env.*
+
+# Signing material: the app's identity. Never commit it; keep a copy elsewhere.
+*.jks
+*.keystore
+keystore.properties
+
+# Your own list and keys, if you drop them in the project while testing.
+*.m3u
+*.m3u8
