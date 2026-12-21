@@ -45,9 +45,11 @@ and series are indexed on the device once a day, so search stays instant.
   </tr>
   <tr>
     <td><img src="docs/screenshots/guide.jpg" alt="Programme guide"></td>
-    <td valign="middle"><sub>Screenshots use the built-in demo panel: Blender Studio's open movies, public-domain films and the Creative Commons series <i>Pioneer One</i>. Posters from TMDB.</sub></td>
+    <td><img src="docs/screenshots/live.jpg" alt="Live TV on an Android TV"></td>
   </tr>
 </table>
+
+<sub>Screenshots use the built-in demo panel: Blender Studio's open movies, public-domain films and the Creative Commons series <i>Pioneer One</i>. Posters from TMDB.</sub>
 
 ## Install
 
