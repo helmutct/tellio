@@ -24,36 +24,13 @@ import { Faixa } from '../ui/Faixa';
 import { FocusButton } from '../ui/FocusButton';
 import { PosterRail, type PosterDatum } from '../ui/PosterRail';
 import { Icon } from '../ui/Icon';
-import { Badge } from '../ui/Badge';
+import { FatosDoTitulo } from '../ui/FatosDoTitulo';
+import { duracaoCurta } from '../lib/duracao';
 import { Spinner } from '../ui/Spinner';
 import { isPointerDriven } from '../lib/inputMode';
 import { useT } from '../lib/i18n';
 
 interface RelRail { key: string; title: string; items: OwnedTitle[] }
-
-/** Age-rating → severity colour (modern apps colour-code the badge so the
- *  audience is readable at a glance from the couch). Handles BR ClassInd
- *  (L/10/12/14/16/18), US MPAA (G/PG/PG-13/R/NC-17) and US TV (TV-G…TV-MA).
- *  Unknown → neutral surface. */
-function ageColor(rating: string): string {
-  const r = rating.trim().toUpperCase();
-  if (['L', 'LIVRE', 'G', 'TV-G', 'TV-Y', 'U', 'AL', '0'].includes(r)) return '#16A34A';   // all ages
-  if (['10', 'PG', 'TV-PG', 'TV-Y7', '6', '7', '9'].includes(r)) return '#7C3AED';         // guidance
-  if (['12', '12A', 'PG-13', '13'].includes(r)) return '#D97706';                            // teen
-  if (['14', 'TV-14'].includes(r)) return '#EA580C';                                         // older teen
-  if (['15', '16'].includes(r)) return '#DC2626';                                            // mature
-  if (['18', 'R', 'NC-17', 'TV-MA', 'X', '17', 'A'].includes(r)) return '#991B1B';           // adult
-  const n = parseInt(r, 10);
-  if (!Number.isNaN(n)) {
-    if (n <= 0) return '#16A34A';
-    if (n < 12) return '#7C3AED';
-    if (n < 14) return '#D97706';
-    if (n < 16) return '#EA580C';
-    if (n < 18) return '#DC2626';
-    return '#991B1B';
-  }
-  return color.surfaceElevated;
-}
 
 /** "leg · HD" → "Legendado · HD", no idioma da pessoa. */
 function nomeDaVersao(rotulo: string, t: (k: string) => string): string {
@@ -269,7 +246,6 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
     });
   };
   const episodes: SeriesEpisode[] = series && season ? (series.seasons[season] || []) : [];
-  const fmtRuntime = (m?: number | null) => (m ? `${Math.floor(m / 60)}h ${m % 60}m`.replace(/^0h /, '') : null);
   // Compact vote count for the ★ pill (12345 → "12k") — signals the rating's weight.
   const fmtVotes = (n?: number | null): string | null =>
     (n && n > 0 ? (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n)) : null);
@@ -318,23 +294,12 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
         <div style={heroContent}>
           <h1 style={heroTitle}>{enr?.title || item.name}</h1>
           {enr?.tagline && <p style={heroTagline}>{enr.tagline}</p>}
-          <div style={metaRow}>
-            {enr?.rating != null && (
-              <span style={{ ...metaItem, ...ratingPill }}>
-                <Icon name="star" size={20} style={{ color: color.warn }} />
-                <span style={{ marginLeft: 6, color: color.text, fontWeight: font.wBold }}>{enr.rating.toFixed(1)}</span>
-                {fmtVotes(enr.vote_count) && <span style={{ marginLeft: 6, color: color.textMuted, fontWeight: font.wMed, fontSize: 16 }}>({fmtVotes(enr.vote_count)})</span>}
-              </span>
-            )}
-            {enr?.age_rating && (
-              <span style={{ ...metaItem, ...ageBadge, background: ageColor(enr.age_rating) }}>{enr.age_rating}</span>
-            )}
-            {enr?.year && <span style={{ ...metaItem, ...factItem }}>{enr.year}</span>}
-            {fmtRuntime(enr?.runtime) && <span style={{ ...metaItem, ...factItem }}>{fmtRuntime(enr?.runtime)}</span>}
-            {isSeries && <span style={metaItem}><Badge tone="accent">{t('vod.series')}</Badge></span>}
-            {seriesSize && <span style={{ ...metaItem, ...factItem }}>{seriesSize}</span>}
-            {(enr?.genres ?? []).slice(0, 3).map((g) => <span key={g} style={{ ...metaItem, ...genreChip }}>{g}</span>)}
-          </div>
+          <FatosDoTitulo
+            classificacao={enr?.age_rating} ano={enr?.year}
+            duracao={isSeries ? seriesSize : duracaoCurta(enr?.runtime)}
+            nota={enr?.rating} votos={fmtVotes(enr?.vote_count)} generos={enr?.genres}
+            fonte={FLUID ? 16 : 24} style={{ marginTop: FLUID ? space.sm : space.lg }}
+          />
           <div style={actionsRow}>
             {showVersions ? versionChoices.map((v, i) => (
               <span key={v.label || 'def'} style={actionWrap}>
@@ -419,7 +384,7 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
               const epTitleText = m?.name || ep.title || t('title.episode', { n: String(epNum) });
               const st = episodeStatus(sourceId, ep);
               const metaBits = [
-                m?.runtime ? fmtRuntime(m.runtime) : null,
+                duracaoCurta(m?.runtime),
                 m?.air_date || null,
                 m?.vote_average ? `★ ${m.vote_average.toFixed(1)}` : null,
               ].filter(Boolean) as string[];
@@ -552,20 +517,6 @@ const heroContent: React.CSSProperties = {
 const heroTitle: React.CSSProperties = {
   fontSize: FLUID ? 30 : 58, fontWeight: font.wBold, margin: 0, lineHeight: 1.12, textShadow: '0 2px 26px rgba(0,0,0,0.55)',
 };
-const metaRow: React.CSSProperties = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', marginTop: FLUID ? space.sm : space.lg, fontSize: FLUID ? 16 : 23, color: color.text };
-const metaItem: React.CSSProperties = { marginRight: space.md, marginBottom: space.sm, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' };
-// ★ rating — a quiet pill so the number reads clearly (was a faint inline star).
-const ratingPill: React.CSSProperties = {
-  background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)',
-  borderRadius: radius.pill, padding: '4px 14px', fontSize: 22,
-};
-// Age rating — SOLID colour-coded badge (severity), bold white, high contrast.
-const ageBadge: React.CSSProperties = {
-  borderRadius: radius.sm, padding: '3px 12px', fontSize: 20, fontWeight: font.wBold,
-  color: '#fff', letterSpacing: 0.3,
-};
-// Year / runtime — bright enough to read at 10ft (were textSec, too faint).
-const factItem: React.CSSProperties = { color: color.text, fontWeight: font.wMed, opacity: 0.92 };
 const actionsRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', marginTop: space.xl };
 const actionWrap: React.CSSProperties = { display: 'inline-block', marginRight: space.md, marginBottom: space.sm };
 // Marketing hook under the title — italic, quiet, cinematic (Apple-TV style).
@@ -585,7 +536,6 @@ const kwChip: React.CSSProperties = {
   background: color.surface, border: `1px solid ${color.border}`, borderRadius: radius.pill,
   padding: '4px 16px', fontSize: 18, color: color.textSec,
 };
-const genreChip: React.CSSProperties = { background: 'rgba(255,255,255,0.10)', border: `1px solid ${color.borderHi}`, borderRadius: radius.pill, padding: '4px 16px', fontSize: 19, color: color.text };
 const castPhoto: React.CSSProperties = { width: 132, height: 132, borderRadius: 999, overflow: 'hidden', background: color.surfaceHi, display: 'grid', placeItems: 'center', margin: '0 auto' };
 // Cast rail — a REAL horizontal scroll container (was `overflow:visible` +
 // negative margin, relying on the whole PAGE bleeding sideways to show the

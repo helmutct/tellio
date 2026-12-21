@@ -20,6 +20,9 @@ import { enrichTitle } from '../lib/enrich';
 import { fichaPeloProvedor } from '../lib/fichaDoProvedor';
 import type { TitleEnrichment, VodCategory, VodContent, VodItem } from '../lib/types';
 import { color, font, fontFluid, gap, radius, space } from '../ui/tokens';
+import { FatosDoTitulo } from '../ui/FatosDoTitulo';
+import { duracaoCurta } from '../lib/duracao';
+import { seriesSizeLabel } from '../lib/seriesLabel';
 import { contentInset } from '../ui/NavRail';
 import { isTouchMobile } from '../webShell/deviceClass';
 import { useViewportTier } from '../webShell/useViewportTier';
@@ -403,8 +406,8 @@ export function VodScreen({ sourceId, content, restoreFocus, onOpen, onSwitchCon
   );
 }
 
-/** Slim focus-preview strip: title (instant) + a details line (★ · age · year ·
- *  runtime · genres) and a one-line synopsis once enrichment resolves. No poster —
+/** Slim focus-preview strip: title (instant) + a details line (age · year ·
+ *  runtime · ★ · genres) and a one-line synopsis once enrichment resolves. No poster —
  *  the focused grid card already carries it — so it costs minimal vertical space. */
 function PreviewBand({ item, pd, blurAdult, fluid }: {
   item: VodItem | null;
@@ -414,18 +417,15 @@ function PreviewBand({ item, pd, blurAdult, fluid }: {
 }) {
   const veil = blurAdult && !!item?.is_adult;   // SafeSearch: don't spell out adult plots
   const title = pd?.title || item?.name || '';
-  const facts: string[] = [];
-  if (pd?.year) facts.push(pd.year);
-  if (pd?.runtime) { const h = Math.floor(pd.runtime / 60), m = pd.runtime % 60; facts.push(h ? `${h}h ${m}m` : `${m}m`); }
-  const genres = (pd?.genres ?? []).slice(0, 3).join(' · ');
   return (
     <div style={bandWrap}>
       <div style={{ ...bandTitle, fontSize: fluid ? fontFluid.h3 : 26 }}>{title || ' '}</div>
-      <div style={{ ...bandMeta, fontSize: fluid ? fontFluid.label : 18 }}>
-        {pd?.rating ? <span style={bandStar}>★ {pd.rating.toFixed(1)}</span> : null}
-        {pd?.age_rating ? <span style={bandAge}>{pd.age_rating}</span> : null}
-        {facts.length ? <span style={{ marginRight: 14 }}>{facts.join(' · ')}</span> : null}
-        {genres ? <span style={{ color: color.textSec, marginRight: 14 }}>{genres}</span> : null}
+      <div style={bandMeta}>
+        <FatosDoTitulo
+          classificacao={pd?.age_rating} ano={pd?.year}
+          duracao={pd?.media_type === 'tv' ? seriesSizeLabel(pd.number_of_seasons, pd.number_of_episodes) : duracaoCurta(pd?.runtime)}
+          nota={pd?.rating} generos={pd?.genres} fonte={fluid ? fontFluid.label : 20}
+        />
       </div>
       {!fluid && <div style={bandSyn}>{!veil && pd?.overview ? pd.overview : ' '}</div>}
     </div>
@@ -473,15 +473,8 @@ const bandTitle: React.CSSProperties = {
   fontSize: 26, fontWeight: font.wBold, color: color.text,
   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
 };
-const bandMeta: React.CSSProperties = {
-  display: 'flex', flexWrap: 'wrap', alignItems: 'center',
-  fontSize: 18, color: color.text, marginTop: 4, minHeight: 24,
-};
-const bandStar: React.CSSProperties = { color: '#FFD24A', fontWeight: font.wBold, marginRight: 14 };
-const bandAge: React.CSSProperties = {
-  marginRight: 14, padding: '1px 8px', borderRadius: radius.sm, fontSize: 15,
-  fontWeight: font.wBold, color: '#fff', background: 'rgba(120,120,130,0.5)',
-};
+// Altura fixa: a linha aparece quando o TMDB responde, e não pode empurrar a grade.
+const bandMeta: React.CSSProperties = { marginTop: 4, minHeight: 32, display: 'flex', alignItems: 'center' };
 const bandSyn: React.CSSProperties = {
   fontSize: 18, color: color.textSec, marginTop: 4, maxWidth: 1300,
   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',

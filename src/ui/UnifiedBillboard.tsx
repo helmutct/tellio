@@ -19,6 +19,8 @@ import type { CSSProperties } from 'react';
 import type { Programme, TitleEnrichment } from '../lib/types';
 import { type PreviewState, showsWatchPrompt } from '../lib/previewState';
 import { seriesSizeLabel } from '../lib/seriesLabel';
+import { duracaoCurta } from '../lib/duracao';
+import { FatosDoTitulo } from './FatosDoTitulo';
 import { color, font, fontFluid, gap, radius, space } from './tokens';
 import { Icon } from './Icon';
 import { Skeleton } from './Skeleton';
@@ -92,15 +94,10 @@ function TitleMedia({ view }: { view: Extract<BillboardView, { kind: 'title' }> 
 }
 function TitleText({ view, fluid }: { view: Extract<BillboardView, { kind: 'title' }>; fluid: boolean }) {
   const enr = view.enr;
-  const metaBits = [
-    enr?.year,
-    enr?.rating ? `★ ${enr.rating.toFixed(1)}` : null,
-    // Series show their season/episode count where a movie shows its runtime.
-    enr?.media_type === 'tv'
-      ? seriesSizeLabel(enr.number_of_seasons, enr.number_of_episodes)
-      : (enr?.runtime ? `${enr.runtime}m` : null),
-    enr?.age_rating,
-  ].filter(Boolean) as string[];
+  // Series show their season/episode count where a movie shows its runtime.
+  const duracao = enr?.media_type === 'tv'
+    ? seriesSizeLabel(enr.number_of_seasons, enr.number_of_episodes)
+    : duracaoCurta(enr?.runtime);
   // While enrichment is still in flight (not yet a confirmed no-match), shimmer
   // placeholders stand in for the meta row + synopsis instead of just leaving
   // them absent — otherwise a freshly-focused title with no cached enrichment
@@ -127,12 +124,10 @@ function TitleText({ view, fluid }: { view: Extract<BillboardView, { kind: 'titl
   return (
     <>
       <h1 style={fluid ? titleStyleFluid : titleStyle}>{enr?.title || view.title}</h1>
-      {(metaBits.length > 0 || (enr?.genres?.length ?? 0) > 0) && (
-        <div className="hq-gx" style={fluid ? metaRowFluid : metaRow}>
-          {metaBits.map((m, i) => <span key={i} style={metaItem}>{m}</span>)}
-          {enr?.genres?.length ? <span style={{ ...metaItem, color: color.textMuted }}>· {enr.genres.slice(0, 3).join(' · ')}</span> : null}
-        </div>
-      )}
+      <FatosDoTitulo
+        classificacao={enr?.age_rating} ano={enr?.year} duracao={duracao} nota={enr?.rating} generos={enr?.genres}
+        fonte={fluid ? fontFluid.label : 22} style={{ marginTop: fluid ? space.xs : space.sm }}
+      />
       {enr?.overview ? <p style={fluid ? overviewStyleFluid : overviewStyle}>{enr.overview}</p> : null}
     </>
   );
@@ -220,9 +215,6 @@ const titleStyleFluid: CSSProperties = {
   textShadow: '0 2px 28px rgba(0,0,0,0.6)', overflow: 'hidden', display: '-webkit-box',
   WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
 };
-const metaRow: CSSProperties = { ...gap(space.md), display: 'flex', alignItems: 'center', marginTop: space.sm, fontSize: 22, color: color.textSec };
-const metaRowFluid: CSSProperties = { ...gap(space.sm), display: 'flex', alignItems: 'center', marginTop: space.xs, fontSize: fontFluid.label, color: color.textSec };
-const metaItem: CSSProperties = { minWidth: 'max-content' };
 const overviewStyle: CSSProperties = {
   fontSize: 23, lineHeight: 1.5, color: color.text, marginTop: space.md, maxWidth: 860,
   display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',

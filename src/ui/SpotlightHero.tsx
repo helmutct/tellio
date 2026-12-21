@@ -15,7 +15,9 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import type { TitleEnrichment } from '../lib/types';
-import { color, font, gap, space } from './tokens';
+import { color, font, space } from './tokens';
+import { duracaoCurta } from '../lib/duracao';
+import { FatosDoTitulo } from './FatosDoTitulo';
 
 export function SpotlightHero({ eyebrow, title, enr, posterFallback, height, children }: {
   eyebrow?: string;
@@ -27,12 +29,6 @@ export function SpotlightHero({ eyebrow, title, enr, posterFallback, height, chi
   children?: ReactNode;
 }) {
   const backdrop = enr?.backdrop || null;
-  const metaBits = [
-    enr?.year,
-    enr?.rating ? `★ ${enr.rating.toFixed(1)}` : null,
-    enr?.runtime ? `${enr.runtime}m` : null,
-    enr?.age_rating,
-  ].filter(Boolean) as string[];
 
   return (
     <div style={{ position: 'relative', height, overflow: 'hidden' }}>
@@ -47,12 +43,10 @@ export function SpotlightHero({ eyebrow, title, enr, posterFallback, height, chi
       <div style={inner}>
         {eyebrow ? <div style={eyebrowStyle}>{eyebrow}</div> : null}
         <h1 style={titleStyle}>{enr?.title || title}</h1>
-        {(metaBits.length > 0 || (enr?.genres?.length ?? 0) > 0) && (
-          <div className="hq-gx" style={{ ...gap(space.md), display: 'flex', alignItems: 'center', marginTop: space.sm, fontSize: 22, color: color.textSec }}>
-            {metaBits.map((m, i) => <span key={i}>{m}</span>)}
-            {enr?.genres?.length ? <span style={{ color: color.textMuted }}>· {enr.genres.slice(0, 3).join(' · ')}</span> : null}
-          </div>
-        )}
+        <FatosDoTitulo
+          classificacao={enr?.age_rating} ano={enr?.year} duracao={duracaoCurta(enr?.runtime)} nota={enr?.rating} generos={enr?.genres}
+          fonte={22} style={{ marginTop: space.sm }}
+        />
         {enr?.overview ? <p style={overviewStyle}>{enr.overview}</p> : null}
         {children ? <div style={{ marginTop: space.xl }}>{children}</div> : null}
       </div>

@@ -22,17 +22,13 @@ import type { ProgramEnrich } from '../../lib/api';
 import type { PreviewState } from '../../lib/previewState';
 import { color, font, fontFluid, lh, radius, space } from '../tokens';
 import { Icon } from '../Icon';
+import { FatosDoTitulo } from '../FatosDoTitulo';
+import { duracaoCurta } from '../../lib/duracao';
 import { EmptyChannelsState } from '../EmptyChannelsState';
 import { Skeleton } from '../Skeleton';
 import { ChannelLogo } from '../ChannelLogo';
 import { useT } from '../../lib/i18n';
 import { hasTizenAvplay } from '../../player/createPlayer';
-
-function fmtRuntime(m?: number | null): string | null {
-  if (!m) return null;
-  const h = Math.floor(m / 60), mm = m % 60;
-  return h ? `${h}h ${mm}m` : `${mm}m`;
-}
 
 function nowProgress(p: Programme | undefined, nowSec: number): number {
   if (!p || p.stop_epoch <= p.start_epoch) return 0;
@@ -81,7 +77,7 @@ export function ChannelHero({
   const timeLabel = liveNow ? `${hhmm(liveNow.start_epoch)} – ${hhmm(liveNow.stop_epoch)}` : null;
   const progress = liveNow ? nowProgress(liveNow, nowSec) : 0;
 
-  // Meta chips — each only when present (graceful across any source).
+  // Each fact only when present (graceful across any source).
   const genres = enrich?.genres ?? [];
   const catchup = channel?.tv_archive
     ? (channel.tv_archive_days ? t('epg.catchupDays', { n: String(channel.tv_archive_days) }) : t('epg.catchup'))
@@ -180,16 +176,19 @@ export function ChannelHero({
               </div>
             )}
 
-            {/* Meta chips */}
-            <div style={metaRow}>
-              {enrich?.rating ? <span style={{ ...chip, color: color.accentBright }}>★ {enrich.rating.toFixed(1)}</span> : null}
-              {enrich?.year ? <span style={chip}>{enrich.year}</span> : null}
-              {fmtRuntime(enrich?.runtime) ? <span style={chip}>{fmtRuntime(enrich?.runtime)}</span> : null}
-              {enrich?.age_rating ? <span style={{ ...chip, ...ageChip }}>{enrich.age_rating}</span> : null}
-              {genres.map((g) => <span key={g} style={chip}>{g}</span>)}
-              {catchup ? <span style={{ ...chip, ...catchupChip }}><Icon name="retry" size={15} /> {catchup}</span> : null}
-              {origin ? <span style={{ ...chip, ...originChip }}><Icon name="globe" size={15} /> {origin}</span> : null}
-            </div>
+            {/* O programa (classificação, ano, duração, nota, gêneros) numa linha; o que é
+                do CANAL (catch-up, país/idioma) em fichas separadas abaixo, para não se
+                misturar com o que é do programa. */}
+            <FatosDoTitulo
+              classificacao={enrich?.age_rating} ano={enrich?.year} duracao={duracaoCurta(enrich?.runtime)}
+              nota={enrich?.rating} generos={genres} fonte={22} style={{ marginTop: space.lg }}
+            />
+            {catchup || origin ? (
+              <div style={metaRow}>
+                {catchup ? <span style={{ ...chip, ...catchupChip }}><Icon name="retry" size={15} /> {catchup}</span> : null}
+                {origin ? <span style={{ ...chip, ...originChip }}><Icon name="globe" size={15} /> {origin}</span> : null}
+              </div>
+            ) : null}
 
             {/* Synopsis (full — never clamped away) */}
             {synopsis
@@ -289,13 +288,12 @@ const progTitle: React.CSSProperties = {
 };
 const liveTag: React.CSSProperties = { fontSize: 15, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', color: color.live };
 const progTrack: React.CSSProperties = { height: 4, background: 'rgba(255,255,255,0.14)', borderRadius: 2, marginTop: 8, maxWidth: 520, overflow: 'hidden' };
-const metaRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', marginTop: space.lg };
+const metaRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', marginTop: space.md };
 const chip: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', marginRight: space.sm, marginBottom: space.sm,
   padding: '3px 12px', borderRadius: radius.pill, fontSize: 18, fontWeight: font.wMed,
   color: color.text, background: color.surfaceHi, whiteSpace: 'nowrap',
 };
-const ageChip: React.CSSProperties = { border: `1px solid ${color.borderHi}`, background: 'transparent', color: color.textSec };
 const catchupChip: React.CSSProperties = { color: color.accentBright, background: 'rgba(139,92,246,0.12)' };
 const originChip: React.CSSProperties = { color: color.textSec };
 const synopsisText: React.CSSProperties = {

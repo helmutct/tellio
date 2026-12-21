@@ -32,6 +32,7 @@ import { Spinner } from '../ui/Spinner';
 import { labelFor } from '../lib/waitStage';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
+import { FatosDoTitulo } from '../ui/FatosDoTitulo';
 import { Mark } from '../ui/Mark';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { FocusButton } from '../ui/FocusButton';
@@ -663,12 +664,10 @@ export function PlayerScreen({
               <h2 style={{ fontSize: FLUID ? fontFluid.h2 : font.h1, fontWeight: font.wBold, margin: 0 }}>{title}</h2>
             </div>
             {hasMeta && (
-              <div className="hq-gx" style={{ ...gap(space.md), display: 'flex', alignItems: 'center', marginBottom: space.lg, fontSize: FLUID ? fontFluid.label : font.label, color: color.textSec }}>
-                {meta!.rating ? <span style={{ color: color.accentBright, fontWeight: font.wSemi }}>★ {meta!.rating.toFixed(1)}</span> : null}
-                {meta!.year ? <span>{meta!.year}</span> : null}
-                {meta!.ageRating ? <span style={{ border: `1px solid ${color.borderHi}`, borderRadius: radius.sm, padding: '1px 8px' }}>{meta!.ageRating}</span> : null}
-                {(meta!.genres ?? []).slice(0, 3).map((g) => <span key={g}>{g}</span>)}
-              </div>
+              <FatosDoTitulo
+                classificacao={meta!.ageRating} ano={meta!.year} nota={meta!.rating} generos={meta!.genres}
+                fonte={FLUID ? fontFluid.label : font.label} style={{ marginBottom: space.lg }}
+              />
             )}
             {/* Synopsis — only when PAUSED (there's room + the user is reading). */}
             {paused && meta?.synopsis && (
