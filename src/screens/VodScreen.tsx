@@ -13,7 +13,7 @@
  * TitleScreen you open with OK. The Home keeps the cinematic spotlight + curated rails.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { focusWhenReady } from '../lib/focus';
 import { fetchVodCategories, fetchVodStreams } from '../lib/vod';
 import { enrichTitle } from '../lib/enrich';
@@ -31,11 +31,11 @@ import { FocusButton } from '../ui/FocusButton';
 import { PosterCard, POSTER_H, POSTER_W } from '../ui/PosterCard';
 import { Skeleton } from '../ui/Skeleton';
 import { Mark } from '../ui/Mark';
-import { railHasFocus } from '../lib/remote';
+import { KEY, railHasFocus } from '../lib/remote';
 import { useShowAdult } from '../lib/useSettings';
 import { isPointerDriven } from '../lib/inputMode';
 import { useT } from '../lib/i18n';
-import { vodItem } from '../lib/focusKeys';
+import { naPrimeiraFileira, vodItem } from '../lib/focusKeys';
 
 const COLS = 6;                       // TV/desktop posters per grid row (10-foot density)
 const GRID_GAP = 24;
@@ -148,6 +148,25 @@ export function VodScreen({ sourceId, content, restoreFocus, onOpen, onSwitchCon
   useEffect(() => {
     if (iCat > 0) document.getElementById(`cat-${iCat}`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }, [iCat]);
+
+  // ⚠️ ▲ da 1ª fileira do grid volta à categoria ESCOLHIDA. Pela geometria, ia ao
+  // botão mais próximo em cima da coluna — quase sempre o "A-Z", que fica na borda
+  // esquerda: numa categoria lá da direita, o ◀ seguinte abria o menu lateral em vez
+  // de andar para a categoria anterior (relatado em 2026-12-22, na TV ao vivo; aqui
+  // era o mesmo caminho). Mesma regra de screens/Tv.tsx.
+  const iCatRef = useRef(iCat); iCatRef.current = iCat;
+  useEffect(() => {
+    if (FLUID) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.keyCode !== KEY.UP || !naPrimeiraFileira(getCurrentFocusKey() || '')) return;
+      const alvo = `cat-${Math.max(0, iCatRef.current)}`;
+      if (!doesFocusableExist(alvo)) return;
+      void setFocus(alvo);
+      e.preventDefault(); e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   // Items for the active category (fetched WHOLE, server-side). '__all__' = the flat preview.
   useEffect(() => {

@@ -12,7 +12,8 @@
  *   rail CLOSED — only Left, only at a content left-edge (`data-edge`), opens it.
  *                 Every other arrow is Norigin's; it simply can't reach the rail.
  *   rail OPEN   — Up/Down move within the rail (self-healing: if focus has drifted
- *                 off the rail, re-anchor on the active item); Left/Right close it;
+ *                 off the rail, re-anchor on the active item); Right closes it (Left does nothing:
+ *                 it used to close it too, and a repeated Left flickered the rail);
  *                 OK selects (handled by NavItem). Back closes it (App's ladder).
  *
  * Focus landing is via focusWhenReady because Norigin enables the items in a
@@ -21,6 +22,7 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from 'react';
 import { setFocus, getCurrentFocusKey, doesFocusableExist } from '@noriginmedia/norigin-spatial-navigation';
 import { focusWhenReady } from './focus';
+import { esquerdaAbreOMenu, menuEstaCoberto } from './esquerdaAbreOMenu';
 import { type NavRoute } from '../ui/NavRail';
 
 export function useNavDrawer({ section, navRoutes, firstFocusKey, inSection, lastContentFocus }: {
@@ -70,8 +72,12 @@ export function useNavDrawer({ section, navRoutes, firstFocusKey, inSection, las
             if (ni !== i) void setFocus(order[ni]);
           }
           e.preventDefault(); e.stopPropagation();
-        } else if (e.keyCode === 37 || e.keyCode === 39) {     // Left/Right → close
+        } else if (e.keyCode === 39) {                         // Right → close
           closeRail();
+          e.preventDefault(); e.stopPropagation();
+        } else if (e.keyCode === 37) {
+          // Left no menu aberto: não há nada mais à esquerda. Fechava, e quem apertava
+          // ◀ de novo (ou segurava) via o menu abrir e fechar sem parar.
           e.preventDefault(); e.stopPropagation();
         } else if (e.keyCode === 13 && order.indexOf(getCurrentFocusKey()) === -1) {
           anchor();                                            // OK on drifted focus → anchor
@@ -79,11 +85,12 @@ export function useNavDrawer({ section, navRoutes, firstFocusKey, inSection, las
         }
         return;
       }
-      // Rail closed: only Left, only at a content left-edge, opens it.
+      // Rail closed: only Left, only at a content left-edge, opens it (esquerdaAbreOMenu).
       if (e.keyCode === 37) {
         const f = document.querySelector('[data-focused]') as HTMLElement | null;
-        const edge = !f || f.hasAttribute('data-edge');
-        if (edge) { openRail(); e.preventDefault(); e.stopPropagation(); }
+        if (esquerdaAbreOMenu(e.defaultPrevented, f ? { borda: f.hasAttribute('data-edge') } : null, menuEstaCoberto())) {
+          openRail(); e.preventDefault(); e.stopPropagation();
+        }
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -96,3 +103,4 @@ export function useNavDrawer({ section, navRoutes, firstFocusKey, inSection, las
 
   return { railOpen, setRailOpen, closeRail, openRail };
 }
+

@@ -8,7 +8,9 @@
  *
  * Focus is the proven FocusButton model (each block is focusable): Up/Down moves
  * between channels (spatial-nav lands on the time-aligned block), Left/Right walks
- * a channel's programmes; the first block is `edge` so Left hands off to the nav.
+ * a channel's programmes. ⚠️ Nenhum bloco é `edge`: o guia cobre a tela inteira, por
+ * cima do menu lateral, e o ◀ da primeira coluna mandava o foco para esse menu
+ * escondido — o foco sumia da tela. O Voltar é que fecha o guia.
  */
 import { memo } from 'react';
 import type { Channel, Programme } from '../../lib/types';
@@ -53,7 +55,7 @@ export const GuideRow = memo(function GuideRow({
         <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, transform: `translateX(${-scrollX}px)`, willChange: 'transform' }}>
           {programmes.length === 0 ? (
             // No guide for this channel → one tunable "live" block spanning the view.
-            <ProgrammeBlock focusKey={`${focusPrefix}-live`} edge left={0} width={LIVE_W}
+            <ProgrammeBlock focusKey={`${focusPrefix}-live`} left={0} width={LIVE_W}
               title={loaded ? liveLabel : '…'} time="" slot="now"
               onFocus={() => onCellFocus(nowSec)} onEnter={onTune} />
           ) : (
@@ -76,7 +78,7 @@ export const GuideRow = memo(function GuideRow({
                 : slot === 'future' ? () => onRemind(p)
                 : isReplayable(channel, p, nowSec) ? () => onCatchup(p) : onTune;
               return (
-                <ProgrammeBlock key={`${p.start_epoch}-${i}`} focusKey={`${focusPrefix}-${i}`} edge={i === 0}
+                <ProgrammeBlock key={`${p.start_epoch}-${i}`} focusKey={`${focusPrefix}-${i}`}
                   left={left} width={width} title={p.title} time={hhmm(p.start_epoch)} slot={slot}
                   progress={slot === 'now' ? prog01(p, nowSec) : 0}
                   onFocus={() => onCellFocus(p.start_epoch, p)} onEnter={act} />

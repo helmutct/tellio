@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { langTile, navItem, searchKey, tvGroup, vodItem } from './focusKeys';
+import { langTile, naPrimeiraFileira, navItem, searchKey, tvGroup, vodItem } from './focusKeys';
 
 describe('focus keys', () => {
   it('builds VOD grid keys as gc-{row}-{col}', () => {
@@ -55,5 +55,15 @@ describe('focus keys', () => {
       navItem('discover'),
     ];
     for (const k of built) assert.doesNotMatch(k, /undefined|NaN/, k);
+  });
+});
+
+describe('naPrimeiraFileira', () => {
+  it('só a fileira 0 do grid', () => {
+    assert.equal(naPrimeiraFileira(vodItem(0, 0)), true);
+    assert.equal(naPrimeiraFileira(vodItem(0, 11)), true);
+    assert.equal(naPrimeiraFileira(vodItem(1, 0)), false);
+    assert.equal(naPrimeiraFileira(vodItem(10, 3)), false);
+    assert.equal(naPrimeiraFileira('cat-0'), false);
   });
 });

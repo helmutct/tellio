@@ -43,6 +43,11 @@ export function vodItem(row: number, col: number): string {
   return `gc-${row}-${col}`;
 }
 
+/** Um pôster da PRIMEIRA fileira do grid: o ▲ dele volta à categoria escolhida. */
+export function naPrimeiraFileira(chave: string): boolean {
+  return /^gc-0-\d+$/.test(chave);
+}
+
 /**
  * A category chip on the Live TV page. Keyed by the group's own key ('all',
  * 'fav', a provider category id) — NOT by its position, which is why

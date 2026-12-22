@@ -25,7 +25,10 @@ describe('tudo se alcança pelo controle', () => {
   it('a tela Tú só foca chaves que existem', () => {
     for (const f of ['App.tsx', 'screens/You.tsx']) assert.doesNotMatch(corpo(f), /you-(fav|rec)-0/, 'nenhum item tem essa chave: a tela abre sem foco');
   });
-  it('na TV ao vivo, ◀ leva a Guia e Favorito (não há teclas coloridas na Android TV)', () => {
-    assert.match(corpo('screens/Tv.tsx'), /KEY\.LEFT && inList\) void setFocus\('tv-guide-btn'\)/);
+  it('na TV ao vivo, as setas seguem lib/teclasDaTvAoVivo (testada lá)', () => {
+    assert.match(corpo('screens/Tv.tsx'), /teclaNaTvAoVivo\(e\.keyCode/);
+  });
+  it('em filmes e séries, ▲ da primeira fileira volta à categoria escolhida', () => {
+    assert.match(corpo('screens/VodScreen.tsx'), /naPrimeiraFileira\(getCurrentFocusKey\(\)/);
   });
 });

@@ -16,7 +16,7 @@
  * panel is OPAQUE, and ONLY the preview pane is the transparent "hole".
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setFocus, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
+import { setFocus, getCurrentFocusKey, doesFocusableExist } from '@noriginmedia/norigin-spatial-navigation';
 import { fetchEpgBulk, fetchProgramEnrich, type ProgramEnrich } from '../lib/api';
 import { useFavorites, channelKeyOf, toggleFavorite } from '../lib/favorites';
 import { useRecentChannels } from '../lib/recentChannels';
@@ -28,6 +28,7 @@ import { guideWindow, upcomingSchedule, synthNowPlaying } from '../lib/guide';
 import { useAgora } from '../lib/useAgora';
 import { pushBackGuard } from '../lib/backGuard';
 import { KEY, useRemoteKey } from '../lib/remote';
+import { teclaNaTvAoVivo, BOTAO_GUIA } from '../lib/teclasDaTvAoVivo';
 import { hasTizenAvplay } from '../player/createPlayer';
 import type { Channel, Programme } from '../lib/types';
 import { color, radius, space } from '../ui/tokens';
@@ -62,7 +63,6 @@ const FLUID = isTouchMobile();
 const PW = 768;                                     // compact preview width (~40%)
 const PH = Math.round(PW * 9 / 16);                 // 432 — always 16:9
 const PREVIEW_RECT: [number, number, number, number] = [OFFSET_X, 0, PW, PH];
-const LEFT_W = PW;                                  // left column = preview (top) + info (below)
 const R_X = OFFSET_X + PW + 44;                     // right area left edge (44px gutter)
 const R_W = 1920 - R_X - 56;                        // right area width (56px right inset)
 const CHIP_TOP = 40;                                // category chip row top
@@ -295,34 +295,53 @@ export function Tv({ channels, sourceId, showNoIptvSetup, sourceLoading = false,
     if (key) setGroupKey(key);
     if (!FLUID) enterList();
   }, [enterList, groups]);
+  const groupsRef = useRef(groups); groupsRef.current = groups;
 
-  // Deterministic vertical hand-off + CONTAINMENT (capture phase, before spatial-nav).
-  // Category chips sit ABOVE the list; the preview is to the LEFT (not a focus target).
-  //   chips  ↓ → list (cursor row)        · list  ↑ (top row) → the SELECTED chip
-  //   chips  ←→ → move between chips (spatial) · list ← → Guide/Favourite → app sidebar
+  // ◀▶ na lista troca a categoria sem tirar o foco da lista. A fila de cima vai
+  // junto (efeito abaixo) e o foco cai na 1ª linha da categoria nova SÓ depois
+  // que ela está na tela: focar antes erra a linha (a janela ainda é a velha).
+  const focarAposTroca = useRef<string | null>(null);
+  const trocarCategoria = useCallback((i: number) => {
+    const key = groupsRef.current[i]?.key;
+    if (!key) return;
+    focarAposTroca.current = key;
+    setGroupKey(key); setFocusedRow(0);
+  }, []);
+  useEffect(() => {
+    if (focarAposTroca.current !== groupKey || focusedRow !== 0) return;
+    focarAposTroca.current = null;
+    requestAnimationFrame(() => setFocus(doesFocusableExist('tv-ch-0') ? 'tv-ch-0' : tvGroup(groupKey)));
+  }, [groupKey, focusedRow]);
+
+  // A categoria trocada pela lista (◀▶) fica à vista na fileira de cima, que rola
+  // sozinha: o foco continua na lista, então o scrollOnFocus do chip não age.
+  useEffect(() => {
+    if (FLUID) return;
+    const el = document.querySelector(`[data-grupo="${CSS.escape(groupKey)}"]`);
+    try { el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* webview antiga */ }
+  }, [groupKey]);
+
+  // ▲▼◀▶ antes da navegação espacial: as regras e o porquê em lib/teclasDaTvAoVivo.ts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (showNoIptvSetup) return;
-      if (showGridRef.current) return;
-      const cur = getCurrentFocusKey() || '';
-      const inList = cur.startsWith('tv-ch-');
-      const inCats = cur.startsWith('tv-grp-');
-      const nasAcoes = cur === 'tv-fav-btn' || cur === 'tv-guide-btn';
-      if (!inList && !inCats && !nasAcoes) return;
-      if (e.keyCode === KEY.DOWN && inCats) enterList();
-      else if (e.keyCode === KEY.UP && inList && focusedRowRef.current <= 0) void setFocus(`tv-grp-${groupKeyRef.current}`);
-      // ◀ da lista vai aos botões do canal (Favorito, Guia). O controle da Android TV não
-      // tem as teclas coloridas, então este é o único caminho até eles.
-      else if (e.keyCode === KEY.LEFT && inList) void setFocus('tv-guide-btn');
-      else if (e.keyCode === KEY.RIGHT && inList) { /* nada à direita */ }
-      else if (nasAcoes && (e.keyCode === KEY.UP || (e.keyCode === KEY.RIGHT && cur === 'tv-guide-btn'))) enterList();
-      else if (nasAcoes && e.keyCode === KEY.DOWN) { /* nada embaixo */ }
-      else return; // Left/Right between chips + Up/Down within the list → spatial-nav
+      if (showGridRef.current) return; // the grid owns its keys
+      const gs = groupsRef.current;
+      const acao = teclaNaTvAoVivo(e.keyCode, getCurrentFocusKey() || '', {
+        linha: focusedRowRef.current,
+        categoria: Math.max(0, gs.findIndex((g) => g.key === groupKeyRef.current)),
+        categorias: gs.length,
+      });
+      if (!acao) return;
+      if (acao.tipo === 'entrarNaLista') enterList();
+      else if (acao.tipo === 'irParaACategoria') void setFocus(`tv-grp-${groupKeyRef.current}`);
+      else if (acao.tipo === 'trocarDeCategoria') trocarCategoria(acao.indice);
+      else if (acao.tipo === 'irParaOGuia') void setFocus(BOTAO_GUIA);
       e.preventDefault(); e.stopPropagation();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [enterList, showNoIptvSetup]);
+  }, [enterList, showNoIptvSetup, trocarCategoria]);
 
   // Back ladder (Netflix-style — never jumps to Home): full grid → close · channel
   // list → SELECTED category · category column → nav rail.
@@ -508,22 +527,44 @@ export function Tv({ channels, sourceId, showNoIptvSetup, sourceLoading = false,
         liveNow={liveNow} synthNow={synthNow} schedule={schedule} nowSec={nowSec} previewW={PW} previewH={PH} previewX={OFFSET_X} />
 
       {/* RIGHT — category tabs (horizontal) over a wide channel-list spine. The SELECTED
-          category reads as a soft underline; the D-pad cursor adds the FocusButton ring. */}
+          category reads as a soft underline; the D-pad cursor adds the FocusButton ring.
+          Favorito e Guia vêm FIXOS no começo da fileira, com a bolinha da tecla colorida
+          do controle (vermelha, verde): antes ficavam no rodapé com só um ícone, e quem
+          tem as teclas coloridas não sabia qual apertar. Quem não tem chega pelo ◀. */}
       <div style={chipRow}>
-        {groups.map((g, i) => {
-          const active = i === groupIdx;
-          return (
-            // See the FLUID branch above for why this is keyed by g.key, not i.
-            <FocusButton key={g.key} focusKey={tvGroup(g.key)} variant="chip" radiusPx={radius.pill} scrollOnFocus
-              edge={i === 0}
-              onFocus={() => { if (groups[i]) setGroupKey(groups[i].key); }} onEnter={() => selectGroup(i)}>
-              <div style={chip(active)}>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
-                <span style={countBadge(active)}>{g.channels.length}</span>
-              </div>
-            </FocusButton>
-          );
-        })}
+        <div style={acoes}>
+          <FocusButton focusKey="tv-fav-btn" variant="chip" radiusPx={radius.pill} edge
+            onEnter={() => { if (focused && sourceId) void toggleFavorite(sourceId, focused); }}>
+            <div style={actionChip}>
+              <span style={teclaColorida(COR_VERMELHA)}><Icon name={focused && favIds.has(channelKeyOf(focused)) ? 'starFilled' : 'star'} size={17} /></span>
+              <span style={{ marginLeft: 10 }}>{t('live.favorite')}</span>
+            </div>
+          </FocusButton>
+          <span style={{ width: space.sm, flexShrink: 0 }} />
+          <FocusButton focusKey="tv-guide-btn" variant="chip" radiusPx={radius.pill}
+            onEnter={() => { if (sourceId) setShowGrid(true); }}>
+            <div style={actionChip}>
+              <span style={teclaColorida(COR_VERDE)}><Icon name="guide" size={17} /></span>
+              <span style={{ marginLeft: 10 }}>{t('home.guide')}</span>
+            </div>
+          </FocusButton>
+          <span style={divisor} />
+        </div>
+        <div style={chipStrip}>
+          {groups.map((g, i) => {
+            const active = i === groupIdx;
+            return (
+              // See the FLUID branch above for why this is keyed by g.key, not i.
+              <FocusButton key={g.key} focusKey={tvGroup(g.key)} variant="chip" radiusPx={radius.pill} scrollOnFocus
+                onFocus={() => { if (groups[i]) setGroupKey(groups[i].key); }} onEnter={() => selectGroup(i)}>
+                <div style={chip(active)} data-grupo={g.key}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
+                  <span style={countBadge(active)}>{g.channels.length}</span>
+                </div>
+              </FocusButton>
+            );
+          })}
+        </div>
       </div>
 
       <div style={listPanel}>
@@ -535,33 +576,6 @@ export function Tv({ channels, sourceId, showNoIptvSetup, sourceLoading = false,
               onFocusRow={onFocusRow} onPlay={onPlay} />}
       </div>
 
-      {/* Favourite/Guide — real clickable+focusable buttons (not just a key legend):
-          on Tizen the RED/GREEN remote buttons above still work as a fast path, but
-          those keycodes don't exist on a physical keyboard, so mouse/touch/Android-TV
-          users had NO way to reach these two actions at all before. Buttons work
-          identically everywhere (click, tap, D-pad/keyboard via FocusButton); the
-          colour-dot legend only renders on a real Tizen panel, where it's accurate. */}
-      <div style={hintBar}>
-        {hasTizenAvplay()
-          ? <span style={hintItem}><b style={hintKey}>OK</b> {t('live.watch')}</span>
-          : null}
-        <FocusButton focusKey="tv-fav-btn" variant="chip" radiusPx={radius.pill} edge
-          onEnter={() => { if (focused && sourceId) void toggleFavorite(sourceId, focused); }}>
-          <div style={actionChip}>
-            <Icon name={focused && favIds.has(channelKeyOf(focused)) ? 'starFilled' : 'star'} size={16} />
-            {hasTizenAvplay() && <span style={{ ...hintDot, background: '#E5484D', marginLeft: 8 }} />}
-            <span>{t('live.favorite')}</span>
-          </div>
-        </FocusButton>
-        <FocusButton focusKey="tv-guide-btn" variant="chip" radiusPx={radius.pill}
-          onEnter={() => { if (sourceId) setShowGrid(true); }}>
-          <div style={actionChip}>
-            <Icon name="guide" size={16} />
-            {hasTizenAvplay() && <span style={{ ...hintDot, background: '#30A46C', marginLeft: 8 }} />}
-            <span>{t('home.guide')}</span>
-          </div>
-        </FocusButton>
-      </div>
     </div>
   );
   // FLUID already returned its own stacked layout above — this desktop/Tizen path
@@ -586,7 +600,15 @@ const emptyRoot: React.CSSProperties = {
 // (live-filtering the list); Down / OK enters the list.
 const chipRow: React.CSSProperties = {
   position: 'absolute', left: R_X, top: CHIP_TOP, width: R_W, height: CHIP_H,
-  display: 'flex', alignItems: 'center', gap: space.sm,
+  display: 'flex', alignItems: 'center',
+};
+const acoes: React.CSSProperties = { display: 'flex', alignItems: 'center', flexShrink: 0, height: '100%' };
+const divisor: React.CSSProperties = { width: 2, height: 32, background: color.border, margin: `0 ${space.md}px`, flexShrink: 0 };
+// As cores das teclas do controle (as mesmas da Samsung e do Android TV).
+const COR_VERMELHA = '#E5484D';
+const COR_VERDE = '#30A46C';
+const chipStrip: React.CSSProperties = {
+  flex: 1, minWidth: 0, height: '100%', display: 'flex', alignItems: 'center', gap: space.sm,
   // Native horizontal scroll (not overflow:hidden): chips aren't windowed/virtualized,
   // so this lets mouse wheel/trackpad and touch swipe reach chips scrolled out of
   // view — `scrollOnFocus` (FocusButton's scrollIntoView) already covers D-pad/
@@ -672,14 +694,13 @@ const fluidListPanel: React.CSSProperties = {
   position: 'absolute', left: 0, right: 0, bottom: TAB_BAR_H,
   background: color.bg,
 };
-const hintBar: React.CSSProperties = {
-  position: 'absolute', left: OFFSET_X, bottom: 14, width: LEFT_W, display: 'flex', alignItems: 'center', justifyContent: 'center',
-  gap: space.sm, fontSize: 16, color: color.textMuted,
-};
-const hintItem: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', marginRight: space.lg };
-const hintKey: React.CSSProperties = { color: color.textSec, fontWeight: 700, marginRight: 6 };
-const hintDot: React.CSSProperties = { width: 10, height: 10, borderRadius: 999, display: 'inline-block' };
+// O ícone vai DENTRO de um círculo da cor da tecla do controle: a cor é o que se
+// procura no controle, o ícone diz o que faz. Uma bolinha de 10 px ao lado do texto
+// não se via do sofá.
+function teclaColorida(cor: string): React.CSSProperties {
+  return { width: 32, height: 32, borderRadius: 999, background: cor, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+}
 const actionChip: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px',
+  display: 'flex', alignItems: 'center', padding: '6px 20px 6px 6px',
   borderRadius: radius.pill, background: color.bgRaise, color: color.text, fontSize: 20, whiteSpace: 'nowrap',
 };
