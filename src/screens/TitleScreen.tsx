@@ -276,6 +276,19 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
     </span>
   ) : null;
 
+  // Os "Temas" do TMDB só existem em inglês: numa tela em outra língua, "island,
+  // angry, selection" parece erro. Só aparecem com o app em inglês.
+  const temas = locale.startsWith('en') ? (enr?.keywords ?? []).slice(0, 12) : [];
+  const fichaItens: { label: string; value: React.ReactNode; largo?: boolean }[] = [];
+  if (ratingLine) fichaItens.push({ label: t('title.ageRating'), value: ratingLine, largo: descritores.length > 0 });
+  if (creatorsLine) fichaItens.push({ label: t('title.creators'), value: creatorsLine });
+  if (enr?.director) fichaItens.push({ label: t('title.director'), value: enr.director });
+  if (castNames) fichaItens.push({ label: t('title.cast'), value: castNames, largo: true });
+  if (origTitleLine) fichaItens.push({ label: t('title.originalTitle'), value: origTitleLine, largo: origTitleLine.length > 22 });
+  if (countryLine) fichaItens.push({ label: t('title.country'), value: countryLine });
+  if (languageLine) fichaItens.push({ label: t('title.originalLanguage'), value: languageLine });
+  const temSobre = !!enr?.overview || fichaItens.length > 0 || temas.length > 0;
+
   const seriesTmdb = myTmdb;
   const playPrimary = () => {
     if (isSeries) {
@@ -297,8 +310,42 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
   })();
   const showVersions = !isSeries && versionChoices.length >= 2;
 
+  // ⚠️ O ▼ dos botões do topo vai direto às temporadas, ao elenco ou às fileiras, e
+  // o scroll centra ESSE alvo: um "Acerca de" alto passava pela tela sem nunca
+  // aparecer inteiro (relatado em 2026-12-22). Então, quando ele não cabe junto com
+  // o topo na primeira tela, vira uma parada do ▼ — e a parada o mostra inteiro.
+  // Quando cabe, o ▼ passa direto: ele já está à vista enquanto se escolhe o botão.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sobreRef = useRef<HTMLElement>(null);
+  const [sobreParada, setSobreParada] = useState(false);
+  useEffect(() => {
+    if (FLUID || !temSobre) return;
+    const medir = () => {
+      const raiz = rootRef.current, el = sobreRef.current;
+      if (!raiz || !el) return;
+      // offsetTop até a raiz, em pixels de layout (getBoundingClientRect viria já
+      // escalado pela tela de 1920 desenhada em 960 e não bateria com clientHeight).
+      let topo = 0;
+      for (let n: HTMLElement | null = el; n && n !== raiz; n = n.offsetParent as HTMLElement | null) topo += n.offsetTop;
+      setSobreParada(topo + el.offsetHeight > raiz.clientHeight);
+    };
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(medir);
+    if (sobreRef.current) ro.observe(sobreRef.current);
+    if (rootRef.current) ro.observe(rootRef.current);
+    return () => ro.disconnect();
+  }, [temSobre, enr]);
+  const focarSobre = () => {
+    if (isPointerDriven()) return;
+    const raiz = rootRef.current, el = sobreRef.current;
+    if (!raiz || !el) return;
+    // Mais alto que a tela → mostra do começo; senão, inteiro e centrado.
+    try { el.scrollIntoView({ block: el.offsetHeight > raiz.clientHeight * 0.9 ? 'start' : 'center', behavior: 'smooth' }); } catch { /* webview antiga */ }
+  };
+
   return (
-    <div className="hq-route-in" style={root}>
+    <div className="hq-route-in" style={root} ref={rootRef}>
       {/* CINEMATIC full-bleed backdrop hero (Netflix/Apple-TV pattern). All
           spacing is margin-based — Tizen 5.5's Chromium 69 has NO flexbox `gap`. */}
       <div style={heroWrap}>
@@ -357,30 +404,41 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
       </div>
 
       {/* Sinopse + ficha — the FULL synopsis (NEVER clamped; the page scrolls) plus
-          every field we resolved, the Apple-TV/Prime "About" panel. This is where a
-          long description lives in full and where original title / country / cast /
-          topics surface. Shown whenever we resolved anything worth reading. */}
-      {(enr?.overview || castNames || enr?.director || countryLine || origTitleLine || ratingLine || creatorsLine || (enr?.keywords?.length)) ? (
-        <section style={aboutSection}>
-          <h2 style={sectionTitle}>{t('title.about')}</h2>
-          {enr?.overview && <p style={aboutOverview}>{enr.overview}</p>}
-          <div style={fichaGrid}>
-            {ratingLine && <FichaRow label={t('title.ageRating')} value={ratingLine} />}
-            {creatorsLine && <FichaRow label={t('title.creators')} value={creatorsLine} />}
-            {enr?.director && <FichaRow label={t('title.director')} value={enr.director} />}
-            {castNames && <FichaRow label={t('title.cast')} value={castNames} />}
-            {origTitleLine && <FichaRow label={t('title.originalTitle')} value={origTitleLine} />}
-            {countryLine && <FichaRow label={t('title.country')} value={countryLine} />}
-            {languageLine && <FichaRow label={t('title.originalLanguage')} value={languageLine} />}
-          </div>
-          {enr?.keywords?.length ? (
-            <div style={{ marginTop: space.lg }}>
-              <div style={{ fontSize: 18, color: color.textMuted, marginBottom: space.sm }}>{t('title.keywords')}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap' }}>
-                {enr.keywords.slice(0, 12).map((k) => <span key={k} style={kwChip}>{k}</span>)}
-              </div>
+          every field we resolved. Na TV, em DUAS colunas (Apple TV / Prime): a sinopse
+          à esquerda, a ficha à direita em pares rótulo-sobre-valor; uma coluna só
+          deixava meia tela vazia e empurrava o resto para baixo. No celular, empilha
+          (e num tablet deitado volta às duas colunas, pela classe hq-sobre). */}
+      {temSobre ? (
+        <section ref={sobreRef} style={aboutSection}>
+          <FocusButton focusKey="title-about" variant="bloco" radiusPx={radius.lg} focavel={sobreParada}
+            onFocus={focarSobre} onEnter={() => {}} style={aboutFocus}>
+            <h2 style={sectionTitle}>{t('title.about')}</h2>
+            <div className="hq-sobre" style={FLUID ? undefined : aboutCols}>
+              {(enr?.overview || temas.length > 0) ? (
+                <div className="hq-sobre-texto" style={FLUID ? undefined : aboutMain}>
+                  {enr?.overview && <p style={aboutOverview}>{enr.overview}</p>}
+                  {temas.length ? (
+                    <div style={{ marginTop: space.lg }}>
+                      <div style={fichaLabel}>{t('title.keywords')}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', marginTop: space.xs }}>
+                        {temas.map((k) => <span key={k} style={kwChip}>{k}</span>)}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {fichaItens.length ? (
+                <div className="hq-sobre-ficha" style={FLUID ? undefined : aboutSide}>
+                  {fichaItens.map((f) => (
+                    <div key={f.label} style={{ ...fichaItem, width: f.largo ? '100%' : '50%' }}>
+                      <div style={fichaLabel}>{f.label}</div>
+                      <div style={fichaValor}>{f.value}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </FocusButton>
         </section>
       ) : null}
 
@@ -492,22 +550,6 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
  *  so values align — TV/desktop only; on a narrow phone (~300px of content
  *  after page padding) a 200px label left almost no room for the value, so
  *  FLUID stacks label above value instead. */
-function FichaRow({ label, value }: { label: string; value: React.ReactNode }) {
-  if (FLUID) {
-    return (
-      <div style={{ margin: `0 0 ${space.md}px`, fontSize: fontFluid.body, lineHeight: 1.4 }}>
-        <div style={{ color: color.textMuted, fontSize: fontFluid.label, marginBottom: 2 }}>{label}</div>
-        <div style={{ color: color.text }}>{value}</div>
-      </div>
-    );
-  }
-  return (
-    <div style={{ display: 'flex', margin: `0 0 ${space.md}px`, fontSize: 21, lineHeight: 1.4 }}>
-      <span style={{ flex: '0 0 200px', color: color.textMuted }}>{label}</span>
-      <span style={{ flex: 1, color: color.text }}>{value}</span>
-    </div>
-  );
-}
 
 const FLUID = isTouchMobile();
 const ROOT_PAD_X = FLUID ? space.lg : space.x5;
@@ -547,11 +589,23 @@ const heroTagline: React.CSSProperties = {
 };
 // "About" panel below the hero — the full synopsis + ficha live here, always in the
 // scrollable body so a long description is NEVER cut.
-const aboutSection: React.CSSProperties = { marginBottom: space.x4, maxWidth: 1180 };
+const aboutSection: React.CSSProperties = { marginBottom: FLUID ? space.x4 : space.x3 };
+// Folga em volta do texto para o anel de foco não encostar nas letras; a margem
+// negativa devolve o alinhamento com o resto da página.
+const aboutFocus: React.CSSProperties = FLUID ? {} : { padding: `${space.lg}px ${space.xl}px`, margin: `0 -${space.xl}px` };
+const aboutCols: React.CSSProperties = { display: 'flex', alignItems: 'flex-start' };
+const aboutMain: React.CSSProperties = { flex: '1 1 0', minWidth: 0, maxWidth: 1000, marginRight: space.x6 };
+const aboutSide: React.CSSProperties = { flex: '0 0 640px', display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start' };
 const aboutOverview: React.CSSProperties = {
-  fontSize: FLUID ? fontFluid.body : 25, lineHeight: 1.55, color: color.text, margin: `0 0 ${space.xl}px`, maxWidth: 1040,
+  fontSize: FLUID ? fontFluid.body : 25, lineHeight: 1.55, color: color.text, margin: FLUID ? `0 0 ${space.xl}px` : 0,
 };
-const fichaGrid: React.CSSProperties = { display: 'flex', flexDirection: 'column' };
+const fichaItem: React.CSSProperties = {
+  boxSizing: 'border-box', paddingRight: FLUID ? space.md : space.xl, marginBottom: FLUID ? space.md : space.lg, minWidth: 0,
+};
+const fichaLabel: React.CSSProperties = {
+  fontSize: FLUID ? fontFluid.label : 17, color: color.textMuted, marginBottom: 2, letterSpacing: 0.2,
+};
+const fichaValor: React.CSSProperties = { fontSize: FLUID ? fontFluid.body : 21, lineHeight: 1.4, color: color.text };
 const kwChip: React.CSSProperties = {
   display: 'inline-block', marginRight: space.sm, marginBottom: space.sm,
   background: color.surface, border: `1px solid ${color.border}`, borderRadius: radius.pill,

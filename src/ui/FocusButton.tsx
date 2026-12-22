@@ -14,8 +14,10 @@ import { useFocusable, setFocus } from '@noriginmedia/norigin-spatial-navigation
 import { motion, radius } from './tokens';
 import { isPointerDriven, wasRealPointerMoveRecent } from '../lib/inputMode';
 
-type Variant = 'card' | 'row' | 'chip' | 'icon' | 'plain';
-const SCALE: Record<Variant, number> = { card: 1.09, row: 1.03, chip: 1.05, icon: 1.12, plain: 1.04 };
+// 'bloco' é um bloco de TEXTO que recebe foco só para ser lido (a sinopse longa):
+// ganha o anel, mas não cresce — texto que aumenta 4% treme e perde a nitidez.
+type Variant = 'card' | 'row' | 'chip' | 'icon' | 'plain' | 'bloco';
+const SCALE: Record<Variant, number> = { card: 1.09, row: 1.03, chip: 1.05, icon: 1.12, plain: 1.04, bloco: 1 };
 
 export function FocusButton({
   onEnter,
@@ -27,6 +29,7 @@ export function FocusButton({
   edge,
   variant = 'plain',
   radiusPx = radius.md,
+  focavel = true,
 }: {
   onEnter: () => void;
   children: ReactNode;
@@ -41,8 +44,10 @@ export function FocusButton({
   edge?: boolean;
   variant?: Variant;
   radiusPx?: number;
+  /** false: o D-pad passa por cima (continua clicável com o dedo ou o mouse). */
+  focavel?: boolean;
 }) {
-  const { ref, focused } = useFocusable({ onEnterPress: onEnter, onFocus, focusKey });
+  const { ref, focused } = useFocusable({ onEnterPress: onEnter, onFocus, focusKey, focusable: focavel });
 
   useEffect(() => {
     if (!scrollOnFocus || !focused) return;

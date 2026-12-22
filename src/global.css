@@ -207,3 +207,13 @@ img { -webkit-user-drag: none; user-select: none; }
   contain-intrinsic-size: var(--cw) var(--ch);
   contain-intrinsic-size: auto var(--cw) auto var(--ch);
 }
+
+/* "Acerca de" da página do título no celular e no tablet. A TV usa estilo inline,
+   sempre em duas colunas; aqui empilha no celular e fica lado a lado num tablet
+   deitado. Ver aboutCols em screens/TitleScreen.tsx. */
+.hq-sobre-ficha { display: flex; flex-wrap: wrap; }
+@media (min-width: 900px) {
+  .hq-sobre { display: flex; align-items: flex-start; }
+  .hq-sobre-texto { flex: 1 1 0; min-width: 0; margin-right: 40px; }
+  .hq-sobre-ficha { flex: 0 0 42%; }
+}

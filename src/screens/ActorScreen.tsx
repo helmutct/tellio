@@ -14,7 +14,7 @@ import { PosterRail, type PosterDatum } from '../ui/PosterRail';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { isPointerDriven } from '../lib/inputMode';
-import { useT } from '../lib/i18n';
+import { getLocale, useT } from '../lib/i18n';
 
 
 export function ActorScreen({ personId, fallbackName, restoreFocus, onOpenOwned }: {
@@ -53,7 +53,8 @@ export function ActorScreen({ personId, fallbackName, restoreFocus, onOpenOwned 
         </div>
         <div style={{ flex: 1, minWidth: 0, paddingTop: space.sm }}>
           <h1 style={{ fontSize: FLUID ? fontFluid.h2 : font.h1, fontWeight: font.wBold, margin: 0 }}>{person?.name || fallbackName}</h1>
-          {person?.known_for && <div style={{ fontSize: FLUID ? fontFluid.label : 22, color: color.textMuted, marginTop: space.xs }}>{person.known_for}</div>}
+          {/* O ofício vem do TMDB só em inglês ("Acting"): numa tela em outra língua, fica de fora. */}
+          {person?.known_for && getLocale().startsWith('en') && <div style={{ fontSize: FLUID ? fontFluid.label : 22, color: color.textMuted, marginTop: space.xs }}>{person.known_for}</div>}
           {person?.biography && <p style={{ fontSize: FLUID ? fontFluid.body : 26, lineHeight: 1.5, color: color.textSec, marginTop: space.lg, maxWidth: 1100 }}>{person.biography}</p>}
         </div>
       </div>
