@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CORES_CLASSIND, idadeMinima, lerClassificacao } from './classificacao';
+import { CORES_CLASSIND, descritoresLegiveis, idadeMinima, lerClassificacao } from './classificacao';
 
 const cor = (rotulo: string, regiao: string) => lerClassificacao(rotulo, regiao)?.cor ?? null;
 
@@ -69,5 +69,24 @@ describe('a classificação etária', () => {
   it('o rótulo mostrado é o do país, sem tradução', () => {
     assert.equal(lerClassificacao(' PG-13 ', 'US')?.rotulo, 'PG-13');
     assert.equal(lerClassificacao('U/A 13+', 'IN')?.rotulo, 'U/A 13+');
+  });
+
+  it('os descritores no termo oficial do país, sem repetir, no máximo quatro', () => {
+    assert.deepEqual(descritoresLegiveis(['Violence', 'Legal Drugs', 'Inappropriate Language'], 'BR', 'BR'),
+      ['Violência', 'Drogas lícitas', 'Linguagem imprópria']);
+    assert.deepEqual(descritoresLegiveis(['Shocking Content', 'Violence'], 'BR', 'BR'), ['Violência'],
+      'o guia manda trocar o termo antigo pelo atual: os dois viram um');
+    assert.deepEqual(descritoresLegiveis(['Violence', 'Threat', 'Injury'], 'DE', 'DE'), ['Gewalt', 'Bedrohung', 'Verletzung']);
+    assert.deepEqual(descritoresLegiveis(['D', 'L', 'S', 'V', 'FV'], 'US', 'US').length, 4);
+  });
+
+  it('descritor de outro país não aparece: a classificação reserva americana não fala inglês numa tela em espanhol', () => {
+    assert.deepEqual(descritoresLegiveis(['V'], 'US', 'ES'), []);
+    assert.deepEqual(descritoresLegiveis([], 'BR', 'BR'), []);
+    assert.deepEqual(descritoresLegiveis(null, 'BR', 'BR'), []);
+  });
+
+  it('um descritor que a tabela não conhece aparece como veio, em vez de sumir', () => {
+    assert.deepEqual(descritoresLegiveis(['Something New'], 'BR', 'BR'), ['Something New']);
   });
 });

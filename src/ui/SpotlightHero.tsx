@@ -44,7 +44,7 @@ export function SpotlightHero({ eyebrow, title, enr, posterFallback, height, chi
         {eyebrow ? <div style={eyebrowStyle}>{eyebrow}</div> : null}
         <h1 style={titleStyle}>{enr?.title || title}</h1>
         <FatosDoTitulo
-          classificacao={enr?.age_rating} ano={enr?.year} duracao={duracaoCurta(enr?.runtime)} nota={enr?.rating} generos={enr?.genres}
+          classificacao={enr?.age_rating} paisDaClassificacao={enr?.age_rating_country} ano={enr?.year} duracao={duracaoCurta(enr?.runtime)} nota={enr?.rating} generos={enr?.genres}
           fonte={22} style={{ marginTop: space.sm }}
         />
         {enr?.overview ? <p style={overviewStyle}>{enr.overview}</p> : null}

@@ -422,7 +422,7 @@ function PreviewBand({ item, pd, blurAdult, fluid }: {
       <div style={{ ...bandTitle, fontSize: fluid ? fontFluid.h3 : 26 }}>{title || ' '}</div>
       <div style={bandMeta}>
         <FatosDoTitulo
-          classificacao={pd?.age_rating} ano={pd?.year}
+          classificacao={pd?.age_rating} paisDaClassificacao={pd?.age_rating_country} ano={pd?.year}
           duracao={pd?.media_type === 'tv' ? seriesSizeLabel(pd.number_of_seasons, pd.number_of_episodes) : duracaoCurta(pd?.runtime)}
           nota={pd?.rating} generos={pd?.genres} fonte={fluid ? fontFluid.label : 20}
         />

@@ -28,7 +28,10 @@ import { FatosDoTitulo } from '../ui/FatosDoTitulo';
 import { duracaoCurta } from '../lib/duracao';
 import { Spinner } from '../ui/Spinner';
 import { isPointerDriven } from '../lib/inputMode';
-import { useT } from '../lib/i18n';
+import { getLocale, regionForLocale, useT } from '../lib/i18n';
+import { descritoresLegiveis } from '../lib/classificacao';
+import { nomeDaLingua, nomeDoPais } from '../lib/nomesDeLugar';
+import { ClassificacaoEtaria } from '../ui/ClassificacaoEtaria';
 
 interface RelRail { key: string; title: string; items: OwnedTitle[] }
 
@@ -253,10 +256,25 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
   // the original title when it differs, and origin (country · original-language code).
   const castNames = (enr?.cast?.length ? enr.cast.slice(0, 8).map((c) => c.name).join(', ') : providerCast) || null;
   const origTitleLine = enr?.original_title && enr.original_title !== enr?.title ? enr.original_title : null;
-  const countryLine = [
-    (enr?.countries ?? []).join(', ') || null,
-    enr?.original_language ? enr.original_language.toUpperCase() : null,
-  ].filter(Boolean).join(' · ') || null;
+  // País e língua no idioma do app (o TMDB manda "United States" e "en").
+  const locale = getLocale();
+  const countryLine = (enr?.country_codes?.length
+    ? enr.country_codes.map((c, i) => nomeDoPais(c, locale, enr.countries?.[i]))
+    : (enr?.countries ?? [])).join(', ') || null;
+  const languageLine = enr?.original_language ? nomeDaLingua(enr.original_language, locale) : null;
+  const creatorsLine = isSeries && enr?.creators?.length ? enr.creators.join(', ') : null;
+  // A linha da classificação na ficha só aparece quando diz algo além do selo do
+  // topo: os descritores (Brasil/Alemanha) ou que a classificação é de outro país.
+  const regiaoDoApp = regionForLocale(locale);
+  const descritores = descritoresLegiveis(enr?.age_rating_descriptors, enr?.age_rating_country, regiaoDoApp);
+  const classificacaoDeFora = !!enr?.age_rating_country && enr.age_rating_country !== regiaoDoApp;
+  const ratingLine = enr?.age_rating && (descritores.length || classificacaoDeFora) ? (
+    <span style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap' }}>
+      <ClassificacaoEtaria rotulo={enr.age_rating} pais={enr.age_rating_country} style={{ marginRight: '0.5em' }} />
+      {descritores.length ? <span style={{ marginRight: '0.5em' }}>{descritores.join(', ')}</span> : null}
+      {classificacaoDeFora ? <span style={{ color: color.textSec }}>{nomeDoPais(enr.age_rating_country!, locale)}</span> : null}
+    </span>
+  ) : null;
 
   const seriesTmdb = myTmdb;
   const playPrimary = () => {
@@ -295,7 +313,7 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
           <h1 style={heroTitle}>{enr?.title || item.name}</h1>
           {enr?.tagline && <p style={heroTagline}>{enr.tagline}</p>}
           <FatosDoTitulo
-            classificacao={enr?.age_rating} ano={enr?.year}
+            classificacao={enr?.age_rating} paisDaClassificacao={enr?.age_rating_country} ano={enr?.year}
             duracao={isSeries ? seriesSize : duracaoCurta(enr?.runtime)}
             nota={enr?.rating} votos={fmtVotes(enr?.vote_count)} generos={enr?.genres}
             fonte={FLUID ? 16 : 24} style={{ marginTop: FLUID ? space.sm : space.lg }}
@@ -342,15 +360,18 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
           every field we resolved, the Apple-TV/Prime "About" panel. This is where a
           long description lives in full and where original title / country / cast /
           topics surface. Shown whenever we resolved anything worth reading. */}
-      {(enr?.overview || castNames || enr?.director || countryLine || origTitleLine || (enr?.keywords?.length)) ? (
+      {(enr?.overview || castNames || enr?.director || countryLine || origTitleLine || ratingLine || creatorsLine || (enr?.keywords?.length)) ? (
         <section style={aboutSection}>
           <h2 style={sectionTitle}>{t('title.about')}</h2>
           {enr?.overview && <p style={aboutOverview}>{enr.overview}</p>}
           <div style={fichaGrid}>
+            {ratingLine && <FichaRow label={t('title.ageRating')} value={ratingLine} />}
+            {creatorsLine && <FichaRow label={t('title.creators')} value={creatorsLine} />}
             {enr?.director && <FichaRow label={t('title.director')} value={enr.director} />}
             {castNames && <FichaRow label={t('title.cast')} value={castNames} />}
             {origTitleLine && <FichaRow label={t('title.originalTitle')} value={origTitleLine} />}
             {countryLine && <FichaRow label={t('title.country')} value={countryLine} />}
+            {languageLine && <FichaRow label={t('title.originalLanguage')} value={languageLine} />}
           </div>
           {enr?.keywords?.length ? (
             <div style={{ marginTop: space.lg }}>
@@ -471,7 +492,7 @@ export function TitleScreen({ sourceId, item, restoreFocus, onPlayMovie, onPlayE
  *  so values align — TV/desktop only; on a narrow phone (~300px of content
  *  after page padding) a 200px label left almost no room for the value, so
  *  FLUID stacks label above value instead. */
-function FichaRow({ label, value }: { label: string; value: string }) {
+function FichaRow({ label, value }: { label: string; value: React.ReactNode }) {
   if (FLUID) {
     return (
       <div style={{ margin: `0 0 ${space.md}px`, fontSize: fontFluid.body, lineHeight: 1.4 }}>

@@ -58,7 +58,8 @@ import { TitleScreen } from './screens/TitleScreen';
 import { ActorScreen } from './screens/ActorScreen';
 import { SearchScreen } from './screens/SearchScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { PlayerScreen } from './screens/PlayerScreen';
+import { PlayerScreen, type PlayerMeta } from './screens/PlayerScreen';
+import { enrichTitle } from './lib/enrich';
 import { PlayerErrorBoundary } from './ui/PlayerErrorBoundary';
 import { SuaLista } from './screens/SuaLista';
 import { AvisoDaLista, avisoDaLista, useLista } from './ui/AvisoDaLista';
@@ -248,6 +249,23 @@ export function App() {
   // Series binge queue — the ordered episode list + current index for the CURRENT play,
   // so onEnded auto-advances to the next episode (Netflix/Prime "up next") instead of
   // dropping back to browse. Null for movies / live / a resumed single episode.
+  // A ficha do que está tocando (filme/episódio), para o OSD do player mostrar a
+  // classificação, o ano e os gêneros no começo — o "16 · violência" do Netflix — e a
+  // sinopse na pausa. Vem do cache do TMDB que a página do título já encheu; a ficha
+  // que chega depois de trocar de título é descartada pelo contador.
+  const [vodMeta, setVodMeta] = useState<PlayerMeta | null>(null);
+  const vodMetaVez = useRef(0);
+  const buscarVodMeta = useCallback((nome: string, opts: Parameters<typeof enrichTitle>[1]) => {
+    const vez = ++vodMetaVez.current;
+    setVodMeta(null);
+    void enrichTitle(nome, opts).then((e) => {
+      if (!e || vez !== vodMetaVez.current) return;
+      setVodMeta({
+        rating: e.rating ?? null, year: e.year ?? null, genres: e.genres, synopsis: e.overview ?? null,
+        ageRating: e.age_rating ?? null, ageRatingCountry: e.age_rating_country ?? null, ageRatingDescriptors: e.age_rating_descriptors ?? [],
+      });
+    });
+  }, []);
   const episodeQueueRef = useRef<{ list: SeriesEpisode[]; index: number; name: string; cover: string | null; tmdbId: number | null; seriesId: string | null } | null>(null);
   const advanceEpisodeRef = useRef<(passo?: 1 | -1) => boolean>(() => false);
   // "Up Next" countdown card near the end of a queued episode (Netflix/Apple/Prime): OK
@@ -702,9 +720,10 @@ export function App() {
       const env = await vodPlay({ sourceId: srcId, content: 'movie', streamId: playId, ext, alternativas, title: it.name, icon: it.icon });
       vodCardRef.current = { sourceId: srcId, itemId: it.id }; // poster identity for the fail badge
       playEnvelope(env, { title: it.name, poster: it.icon, sourceId: srcId, playId, kind: 'movie', ext });
+      buscarVodMeta(it.name, { kind: 'movie', tmdbId: it.tmdb_id, year: it.year, capa: it.icon });
       syncWatchUrl(pathFor({ kind: 'watch-movie', sourceId: srcId, itemId: it.id }));
     } catch (e) { markFailure(srcId, it.id, vodErrCode(e)); setPstatus({ phase: 'error', errorCode: vodErrCode(e) }); setMode('player'); }
-  }, [activeSource, playEnvelope, syncWatchUrl]);
+  }, [activeSource, playEnvelope, syncWatchUrl, buscarVodMeta]);
 
   const playEpisode = useCallback(async (ep: SeriesEpisode, seriesName: string, cover: string | null, seriesTmdbId?: number | null, queue?: SeriesEpisode[], daSerie?: string | null) => {
     if (!activeSource) return;
@@ -713,6 +732,7 @@ export function App() {
     try {
       const env = await vodPlay({ sourceId: activeSource.source_id, content: 'series', episodeId: ep.episode_id, ext: ep.ext, title: nomeDoEpisodio(seriesName, ep.season, ep.episode, ep.title), icon: cover });
       playEnvelope(env, { title: seriesName, poster: cover, sourceId: activeSource.source_id, playId: ep.episode_id, kind: 'series', ext: ep.ext, season: ep.season, episode: ep.episode, seriesId });
+      buscarVodMeta(seriesName, { kind: 'tv', tmdbId: seriesTmdbId, capa: cover });
       if (seriesId) syncWatchUrl(pathFor({ kind: 'watch-series', sourceId: activeSource.source_id, seriesId, season: ep.season, episode: ep.episode }));
       // Arm the binge queue AFTER playEnvelope (which clears it) so onEnded can roll into
       // the next episode. Passed from the series detail page (has the full ordered list).
@@ -721,7 +741,7 @@ export function App() {
         episodeQueueRef.current = { list: queue, index: idx < 0 ? 0 : idx, name: seriesName, cover, tmdbId: seriesTmdbId ?? null, seriesId };
       }
     } catch (e) { setPstatus({ phase: 'error', errorCode: vodErrCode(e) }); setMode('player'); }
-  }, [activeSource, playEnvelope, syncWatchUrl, top]);
+  }, [activeSource, playEnvelope, syncWatchUrl, top, buscarVodMeta]);
 
   // Auto-advance to the next queued episode (binge). Returns true if it started one.
   const advanceEpisode = useCallback((passo: 1 | -1 = 1): boolean => {
@@ -752,6 +772,7 @@ export function App() {
         ext: m.ext, title: m.kind === 'series' ? nomeDoEpisodio(m.title, m.season, m.episode) : m.title, icon: m.poster,
       });
       playEnvelope(env, m, r.pos);
+      buscarVodMeta(m.title, { kind: m.kind === 'series' ? 'tv' : 'movie', capa: m.poster });
       if (m.kind === 'movie') syncWatchUrl(pathFor({ kind: 'watch-movie', sourceId: m.sourceId, itemId: m.playId }));
       else if (m.seriesId) {
         const seriesId = m.seriesId;
@@ -765,7 +786,7 @@ export function App() {
         }).catch(() => undefined);
       }
     } catch { setPstatus({ phase: 'error', errorCode: 'generic' }); setMode('player'); }
-  }, [playEnvelope, syncWatchUrl]);
+  }, [playEnvelope, syncWatchUrl, buscarVodMeta]);
 
   // --- URL-syncing wrappers around the detail stack ---------------------------
   // Every "drill into a title/actor" action in the app funnels through these
@@ -1268,7 +1289,7 @@ export function App() {
         channels={playerIsLive ? channels : undefined}
         onTuneChannel={(c) => void playChannel(c)}
         onStartOver={() => { const ch = playing as Channel | null; if (ch && nowNext.now) void playCatchup(ch, nowNext.now); }}
-        meta={playerIsLive && nowNext.now?.description ? { synopsis: nowNext.now.description } : null}
+        meta={playerIsLive ? (nowNext.now?.description ? { synopsis: nowNext.now.description } : null) : vodMeta}
         upNext={upNext}
         onUpNextPlay={playUpNext}
         onUpNextCancel={cancelUpNext}

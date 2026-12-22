@@ -136,6 +136,23 @@ describe('TMDB', () => {
     assert.deepEqual(f.e.similar, [9]);
     assert.deepEqual(f.e.cast, []);
   });
+  it('a classificação do país, com os descritores; sem ela, a dos EUA dizendo de onde veio', () => {
+    const datas = (pais: string, ...r: Array<[string, string[]]>) => ({ iso_3166_1: pais, release_dates: r.map(([c, d]) => ({ certification: c, descriptors: d })) });
+    const filme = (results: unknown[]) => montarFicha({ id: 1, title: 'F', release_dates: { results } }, 'movie', 'BR', 'pt').e;
+    let e = filme([datas('US', ['R', []]), datas('BR', ['', []], ['16', []], ['16', ['Violence', 'Drugs']])]);
+    assert.deepEqual([e.age_rating, e.age_rating_country, e.age_rating_descriptors], ['16', 'BR', ['Violence', 'Drugs']],
+      'pula a data sem classificação e acha os descritores em outra data com a mesma');
+    e = filme([datas('US', ['PG-13', []]), datas('BR', ['', []])]);
+    assert.deepEqual([e.age_rating, e.age_rating_country], ['PG-13', 'US']);
+    e = filme([datas('FR', ['12', []])]);
+    assert.deepEqual([e.age_rating, e.age_rating_country], [null, null], 'outro país que não o do app nem os EUA não serve');
+    const serie = montarFicha({ id: 2, name: 'S', created_by: [{ name: 'A' }, { name: 'B' }], production_countries: [{ iso_3166_1: 'TR', name: 'Turkey' }],
+      content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA', descriptors: ['L', 'V'] }] } }, 'tv', 'ES', 'es').e;
+    assert.deepEqual([serie.age_rating, serie.age_rating_country, serie.age_rating_descriptors], ['TV-MA', 'US', ['L', 'V']]);
+    assert.deepEqual([serie.creators, serie.country_codes], [['A', 'B'], ['TR']]);
+    const nr = montarFicha({ id: 3, name: 'N', content_ratings: { results: [{ iso_3166_1: 'ES', rating: 'NR' }, { iso_3166_1: 'US', rating: 'NR' }] } }, 'tv', 'ES', 'es').e;
+    assert.equal(nr.age_rating, null, '"NR" é o TMDB dizendo que não há classificação');
+  });
   it('reconhece os dois tipos de chave', () => {
     assert.ok(chaveValida('a'.repeat(32)) && chaveValida(['eyJh', 'eyJi', 'x-_1'].join('.')));
     assert.ok(!chaveValida('') && !chaveValida('a'.repeat(31)) && !chaveValida('a b'));

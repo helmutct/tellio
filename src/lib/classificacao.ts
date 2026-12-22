@@ -93,3 +93,54 @@ export function lerClassificacao(rotulo: string | null | undefined, regiao: stri
   const idade = idadeMinima(texto, regiao);
   return { rotulo: texto, idade, cor: idade == null ? null : corDaIdade(idade) };
 }
+
+/**
+ * DESCRITORES DE CONTEÚDO ("violência, drogas, nudez"), o que o Netflix mostra ao
+ * lado do selo. O TMDB os manda em inglês e quase só para dois países (medido em
+ * 2026-12-22, 600 títulos populares): Brasil (ClassInd, ~1 em 5 filmes) e Alemanha
+ * (FSK, ~2 em 5). Espanha, França, Índia, Japão e Coreia: nenhum; EUA: 4 em 600.
+ * Por isso só se traduz para a língua do próprio país — e só se mostra quando a
+ * classificação É do país do app (um "V" americano numa tela em espanhol não ajuda).
+ *
+ * Brasil: os termos oficiais do guia da ClassInd (2025, lista E.1–E.21), com as
+ * equivalências que o guia manda aplicar aos termos antigos ("Conteúdo impactante"
+ * virou "Violência"). Alemanha: os termos da FSK. EUA: as letras da TV Parental
+ * Guidelines por extenso.
+ */
+const DESCRITORES: Record<string, Record<string, string>> = {
+  BR: {
+    'violence': 'Violência', 'extreme violence': 'Violência extrema', 'fantasy violence': 'Violência fantasiosa',
+    'sexual violence': 'Violência sexual', 'domestic violence': 'Violência doméstica',
+    'violence against vulnerable': 'Violência contra vulnerável', 'violence against the vulnerable': 'Violência contra vulnerável',
+    'shocking content': 'Violência', 'inappropriate language': 'Linguagem imprópria',
+    'legal drugs': 'Drogas lícitas', 'illegal drugs': 'Drogas ilícitas', 'illicit drugs': 'Drogas ilícitas', 'drugs': 'Drogas',
+    'sexual content': 'Conteúdo sexual', 'sex': 'Conteúdo sexual', 'nudity': 'Nudez', 'explicit sex': 'Sexo explícito',
+    'sensitive themes': 'Temas sensíveis', 'fear': 'Medo', 'criminal acts': 'Atos criminosos',
+    'self-harm or suicide': 'Autoagressão ou suicídio', 'self-harm': 'Autoagressão ou suicídio', 'suicide': 'Autoagressão ou suicídio',
+    'gambling': 'Apostas ou jogos de azar', 'stigma or prejudice': 'Estigma ou preconceito', 'prejudice': 'Estigma ou preconceito',
+    'discrimination': 'Estigma ou preconceito', 'medical procedures': 'Procedimentos médicos', 'aesthetic disorders': 'Transtornos estéticos',
+  },
+  DE: {
+    'violence': 'Gewalt', 'threat': 'Bedrohung', 'injury': 'Verletzung', 'stressful scenes': 'Belastende Szenen',
+    'language': 'Sprache', 'self-harm': 'Selbstschädigung', 'sexuality': 'Sexualität', 'sexual violence': 'Sexualisierte Gewalt',
+    'discrimination': 'Diskriminierung', 'drugs': 'Drogen', 'drug use': 'Drogenkonsum',
+  },
+  US: {
+    d: 'Suggestive dialogue', l: 'Coarse language', s: 'Sexual situations', v: 'Violence', fv: 'Fantasy violence',
+  },
+};
+
+/** No máximo quatro, como na ClassInd: a lista é um aviso, não um inventário. */
+const MAX_DESCRITORES = 4;
+
+export function descritoresLegiveis(descritores: string[] | null | undefined, pais: string | null | undefined, regiaoDoApp: string): string[] {
+  const p = (pais || regiaoDoApp).toUpperCase();
+  if (p !== regiaoDoApp.toUpperCase() || !descritores?.length) return [];
+  const mapa = DESCRITORES[p] ?? {};
+  const saida: string[] = [];
+  for (const d of descritores) {
+    const t = mapa[d.trim().toLowerCase()] ?? d.trim();
+    if (t && !saida.includes(t)) saida.push(t);
+  }
+  return saida.slice(0, MAX_DESCRITORES);
+}

@@ -116,12 +116,33 @@ async function achar(nome: string, tipo: Tipo, ano: string | null, idioma: strin
   });
 }
 
-function classificacao(d: Obj, tipo: Tipo, regiao: string): string | null {
-  if (tipo === 'movie') {
-    const doPais = lista(obj(d.release_dates).results).find((x) => txt(x.iso_3166_1) === regiao);
-    return lista(doPais?.release_dates).map((x) => txt(x.certification)).find(Boolean) || null;
+interface Classificacao { rotulo: string; pais: string; descritores: string[] }
+
+/**
+ * A classificação do país do app; sem ela, a dos EUA, que diz de onde veio.
+ * Medido em 2026-12-22 (600 títulos populares): o TMDB tem a da Espanha em 57% dos
+ * filmes e 48% das séries; com a dos EUA de reserva, 86% e 73%. Os rótulos
+ * americanos (PG-13, R, TV-MA) não se confundem com os de outro país, e a ficha do
+ * título diz "Estados Unidos" ao lado. Converter "PG-13" em "12" seria inventar uma
+ * classificação que a Espanha não deu.
+ */
+function classificacao(d: Obj, tipo: Tipo, regiao: string): Classificacao | null {
+  const textos = (v: unknown) => (Array.isArray(v) ? v.map((x) => txt(x)).filter(Boolean) : []);
+  // "NR" (EUA, Espanha, França) e "Exempt" (Coreia) são o TMDB dizendo que NÃO há classificação.
+  const vale = (c: unknown) => !!txt(c) && !/^(nr|exempt|not rated|unrated)$/i.test(txt(c));
+  for (const pais of regiao === 'US' ? ['US'] : [regiao, 'US']) {
+    if (tipo === 'movie') {
+      const datas = lista(lista(obj(d.release_dates).results).find((x) => txt(x.iso_3166_1) === pais)?.release_dates);
+      const r = datas.find((x) => vale(x.certification));
+      if (!r) continue;
+      // Os descritores podem vir em outra data do mesmo país (cinema × streaming) com a mesma classificação.
+      const com = [r, ...datas.filter((x) => txt(x.certification) === txt(r.certification))].find((x) => textos(x.descriptors).length);
+      return { rotulo: txt(r.certification), pais, descritores: textos(com?.descriptors) };
+    }
+    const r = lista(obj(d.content_ratings).results).find((x) => txt(x.iso_3166_1) === pais && vale(x.rating));
+    if (r) return { rotulo: txt(r.rating), pais, descritores: textos(r.descriptors) };
   }
-  return txt(lista(obj(d.content_ratings).results).find((x) => txt(x.iso_3166_1) === regiao)?.rating) || null;
+  return null;
 }
 function trailer(d: Obj, lingua: string): string | null {
   const v = lista(obj(d.videos).results).filter((x) => txt(x.site) === 'YouTube' && txt(x.key));
@@ -146,6 +167,7 @@ export function montarFicha(d: Obj, tipo: Tipo, regiao: string, lingua: string):
   const creditos = obj(d.credits), colecao = obj(d.belongs_to_collection);
   const nomes = (v: unknown) => lista(v).map((x) => txt(x.name)).filter(Boolean);
   const duracao = num(d.runtime) ?? num((d.episode_run_time as unknown[] | undefined)?.[0]);
+  const idade = classificacao(d, tipo, regiao);
   const vistos = new Set<number>();
   const parecidos = [...lista(obj(d.recommendations).results), ...lista(obj(d.similar).results)]
     .map((r) => procurado(r, tipo)).filter((p) => p.tmdb && !vistos.has(p.tmdb) && vistos.add(p.tmdb));
@@ -157,7 +179,8 @@ export function montarFicha(d: Obj, tipo: Tipo, regiao: string, lingua: string):
       year: (txt(d.release_date) || txt(d.first_air_date)).slice(0, 4) || null,
       overview: txt(d.overview) || null, tagline: txt(d.tagline) || null,
       rating: num(d.vote_average) || null, vote_count: num(d.vote_count) || null,
-      age_rating: classificacao(d, tipo, regiao), genres: nomes(d.genres),
+      age_rating: idade?.rotulo ?? null, age_rating_country: idade?.pais ?? null, age_rating_descriptors: idade?.descritores ?? [],
+      genres: nomes(d.genres),
       keywords: nomes(obj(d.keywords).keywords ?? obj(d.keywords).results).slice(0, 10), runtime: duracao,
       poster: foto(d.poster_path, 'w500'), backdrop: foto(d.backdrop_path, 'w780'),
       imdb_id: txt(obj(d.external_ids).imdb_id) || txt(d.imdb_id) || null, trailer: trailer(d, lingua),
@@ -166,7 +189,10 @@ export function montarFicha(d: Obj, tipo: Tipo, regiao: string, lingua: string):
         person_id: num(c.id)!, name: txt(c.name), character: txt(c.character) || null, profile: foto(c.profile_path, 'w185'),
       })),
       director: txt(lista(creditos.crew).find((c) => txt(c.job) === 'Director')?.name) || null,
-      countries: nomes(d.production_countries), original_language: txt(d.original_language) || null,
+      creators: tipo === 'tv' ? nomes(d.created_by).slice(0, 3) : [],
+      countries: nomes(d.production_countries),
+      country_codes: lista(d.production_countries).map((x) => txt(x.iso_3166_1)).filter(Boolean),
+      original_language: txt(d.original_language) || null,
       number_of_seasons: tipo === 'tv' ? num(d.number_of_seasons) : null,
       number_of_episodes: tipo === 'tv' ? num(d.number_of_episodes) : null,
       similar: parecidos.map((p) => p.tmdb),
@@ -176,7 +202,8 @@ export function montarFicha(d: Obj, tipo: Tipo, regiao: string, lingua: string):
 
 function ficha(id: number, tipo: Tipo, idioma: string, regiao: string): Promise<Ficha | null> {
   const lingua = idioma.split('-')[0];
-  return guardado<Ficha>(`f:${tipo}:${id}:${idioma}`, async (chave) => {
+  // f2: a ficha ganhou o país e os descritores da classificação, e os criadores da série.
+  return guardado<Ficha>(`f2:${tipo}:${id}:${idioma}`, async (chave) => {
     const d = obj(await pedir(`/${tipo}/${id}`, {
       language: idioma, include_video_language: `${lingua},en`,
       append_to_response: `credits,external_ids,keywords,videos,recommendations,similar,${tipo === 'movie' ? 'release_dates' : 'content_ratings'}`,

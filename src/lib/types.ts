@@ -179,6 +179,10 @@ export interface TitleEnrichment {
   /** TMDB vote count — shown beside ★ so the rating's weight is legible. */
   vote_count?: number | null;
   age_rating?: string | null;
+  /** O país da classificação: o do app, ou "US" quando ele não tem (ver tmdb.ts). */
+  age_rating_country?: string | null;
+  /** Os descritores do TMDB para essa classificação ("Violence"), em inglês. */
+  age_rating_descriptors?: string[];
   genres: string[];
   /** TMDB keyword tags — rendered as small chips ("what it's about"). */
   keywords?: string[];
@@ -193,7 +197,11 @@ export interface TitleEnrichment {
   director?: string | null;
   /** Production/origin country names + ISO original language — the "where it's from". */
   countries?: string[];
+  /** ISO 3166-1 dos países acima, para mostrar o nome no idioma do app. */
+  country_codes?: string[];
   original_language?: string | null;
+  /** Quem criou a série (TMDB `created_by`); vazio em filme. */
+  creators?: string[];
   /** Series shape (TMDB /tv) — lets the hero/cards show "N seasons" without loading the
    *  per-source SeriesDetail. Null for movies (and for series enriched before this field
    *  existed — the detail page counts from the real owned seasons instead). */

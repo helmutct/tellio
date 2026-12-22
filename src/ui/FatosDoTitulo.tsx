@@ -21,8 +21,11 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ClassificacaoEtaria } from './ClassificacaoEtaria';
 import { color, font } from './tokens';
 
-export function FatosDoTitulo({ classificacao, ano, duracao, nota, votos, generos, fonte, style }: {
+export function FatosDoTitulo({ classificacao, paisDaClassificacao, descritores, ano, duracao, nota, votos, generos, fonte, sobreVideo, style }: {
   classificacao?: string | null;
+  paisDaClassificacao?: string | null;
+  /** Já traduzidos (`descritoresLegiveis`): vão logo depois do selo, como no Netflix. */
+  descritores?: string[];
   ano?: string | number | null;
   /** Já formatada: "1h 36m" (filme) ou "2 temporadas" (série). */
   duracao?: string | null;
@@ -33,6 +36,9 @@ export function FatosDoTitulo({ classificacao, ano, duracao, nota, votos, genero
   generos?: string[] | null;
   /** O tamanho do texto da linha (px ou `clamp()`); o selo acompanha. */
   fonte: number | string;
+  /** No player, por cima do vídeo: um quadro claro apagava o cinza dos gêneros e
+   *  os pontos, então ali eles ficam quase brancos e a linha ganha sombra. */
+  sobreVideo?: boolean;
   style?: CSSProperties;
 }) {
   const fatos: ReactNode[] = [];
@@ -47,18 +53,22 @@ export function FatosDoTitulo({ classificacao, ano, duracao, nota, votos, genero
     );
   }
   const g = (generos ?? []).filter(Boolean).slice(0, 3);
+  const d = classificacao && descritores?.length ? descritores.join(', ') : '';
+  const corPonto = sobreVideo ? 'rgba(255,255,255,0.7)' : color.textMuted;
+  const corGeneros = sobreVideo ? 'rgba(255,255,255,0.85)' : color.textSec;
   if (!classificacao && !fatos.length && !g.length) return null;
   return (
-    <div style={{ ...linha, fontSize: fonte, ...style }}>
-      {classificacao ? <ClassificacaoEtaria rotulo={classificacao} style={{ marginRight: fatos.length || g.length ? '0.6em' : 0 }} /> : null}
-      {fatos.map((f, i) => <span key={i} style={fato}>{i > 0 ? <Ponto /> : null}{f}</span>)}
-      {g.length ? <span style={generosEstilo}>{fatos.length ? <Ponto /> : null}{g.join(', ')}</span> : null}
+    <div style={{ ...linha, fontSize: fonte, ...(sobreVideo ? video : null), ...style }}>
+      {classificacao ? <ClassificacaoEtaria rotulo={classificacao} pais={paisDaClassificacao} style={{ marginRight: fatos.length || g.length || d ? '0.6em' : 0 }} /> : null}
+      {d ? <span style={descritoresEstilo}>{d}</span> : null}
+      {fatos.map((f, i) => <span key={i} style={fato}>{i > 0 || d ? <Ponto cor={corPonto} /> : null}{f}</span>)}
+      {g.length ? <span style={{ ...generosEstilo, color: corGeneros }}>{fatos.length || d ? <Ponto cor={corPonto} /> : null}{g.join(', ')}</span> : null}
     </div>
   );
 }
 
-function Ponto() {
-  return <span aria-hidden style={ponto}>·</span>;
+function Ponto({ cor }: { cor: string }) {
+  return <span aria-hidden style={{ ...ponto, color: cor }}>·</span>;
 }
 
 const linha: CSSProperties = {
@@ -68,5 +78,8 @@ const linha: CSSProperties = {
   color: color.text, fontWeight: font.wMed, lineHeight: 1.6,
 };
 const fato: CSSProperties = { flexShrink: 0 };
-const ponto: CSSProperties = { color: color.textMuted, margin: '0 0.4em', fontWeight: font.wBold };
-const generosEstilo: CSSProperties = { color: color.textSec, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' };
+const ponto: CSSProperties = { margin: '0 0.4em', fontWeight: font.wBold };
+// Os descritores cedem espaço antes dos fatos: numa tela estreita cortam com "…".
+const descritoresEstilo: CSSProperties = { minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis' };
+const generosEstilo: CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' };
+const video: CSSProperties = { textShadow: '0 1px 6px rgba(0,0,0,0.75)' };

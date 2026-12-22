@@ -33,6 +33,8 @@ import { labelFor } from '../lib/waitStage';
 import { Badge } from '../ui/Badge';
 import { Icon } from '../ui/Icon';
 import { FatosDoTitulo } from '../ui/FatosDoTitulo';
+import { descritoresLegiveis } from '../lib/classificacao';
+import { regionForLocale } from '../lib/i18n';
 import { Mark } from '../ui/Mark';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { FocusButton } from '../ui/FocusButton';
@@ -69,6 +71,9 @@ export interface PlayerMeta {
   year?: string | null;
   genres?: string[];
   ageRating?: string | null;
+  /** O país do rótulo acima e os descritores do TMDB (ver `TitleEnrichment`). */
+  ageRatingCountry?: string | null;
+  ageRatingDescriptors?: string[];
   synopsis?: string | null;
   backdrop?: string | null;
 }
@@ -665,8 +670,10 @@ export function PlayerScreen({
             </div>
             {hasMeta && (
               <FatosDoTitulo
-                classificacao={meta!.ageRating} ano={meta!.year} nota={meta!.rating} generos={meta!.genres}
-                fonte={FLUID ? fontFluid.label : font.label} style={{ marginBottom: space.lg }}
+                classificacao={meta!.ageRating} paisDaClassificacao={meta!.ageRatingCountry}
+                descritores={descritoresLegiveis(meta!.ageRatingDescriptors, meta!.ageRatingCountry, regionForLocale())}
+                ano={meta!.year} nota={meta!.rating} generos={meta!.genres}
+                fonte={FLUID ? fontFluid.label : font.label} sobreVideo style={{ marginBottom: space.lg }}
               />
             )}
             {/* Synopsis — only when PAUSED (there's room + the user is reading). */}

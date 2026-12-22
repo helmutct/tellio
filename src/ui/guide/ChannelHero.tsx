@@ -180,7 +180,7 @@ export function ChannelHero({
                 do CANAL (catch-up, país/idioma) em fichas separadas abaixo, para não se
                 misturar com o que é do programa. */}
             <FatosDoTitulo
-              classificacao={enrich?.age_rating} ano={enrich?.year} duracao={duracaoCurta(enrich?.runtime)}
+              classificacao={enrich?.age_rating} paisDaClassificacao={enrich?.age_rating_country} ano={enrich?.year} duracao={duracaoCurta(enrich?.runtime)}
               nota={enrich?.rating} generos={genres} fonte={22} style={{ marginTop: space.lg }}
             />
             {catchup || origin ? (

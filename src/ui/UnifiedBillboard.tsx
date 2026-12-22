@@ -125,7 +125,7 @@ function TitleText({ view, fluid }: { view: Extract<BillboardView, { kind: 'titl
     <>
       <h1 style={fluid ? titleStyleFluid : titleStyle}>{enr?.title || view.title}</h1>
       <FatosDoTitulo
-        classificacao={enr?.age_rating} ano={enr?.year} duracao={duracao} nota={enr?.rating} generos={enr?.genres}
+        classificacao={enr?.age_rating} paisDaClassificacao={enr?.age_rating_country} ano={enr?.year} duracao={duracao} nota={enr?.rating} generos={enr?.genres}
         fonte={fluid ? fontFluid.label : 22} style={{ marginTop: fluid ? space.xs : space.sm }}
       />
       {enr?.overview ? <p style={fluid ? overviewStyleFluid : overviewStyle}>{enr.overview}</p> : null}

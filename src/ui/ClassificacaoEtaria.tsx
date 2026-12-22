@@ -16,8 +16,13 @@ import type { CSSProperties } from 'react';
 import { regionForLocale } from '../lib/i18n';
 import { lerClassificacao } from '../lib/classificacao';
 
-export function ClassificacaoEtaria({ rotulo, style }: { rotulo: string | null | undefined; style?: CSSProperties }) {
-  const c = lerClassificacao(rotulo, regionForLocale());
+export function ClassificacaoEtaria({ rotulo, pais, style }: {
+  rotulo: string | null | undefined;
+  /** O país do rótulo (ver `age_rating_country`); sem ele, o do app. */
+  pais?: string | null;
+  style?: CSSProperties;
+}) {
+  const c = lerClassificacao(rotulo, pais || regionForLocale());
   if (!c) return null;
   return (
     <span

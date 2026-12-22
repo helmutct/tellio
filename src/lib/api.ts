@@ -71,7 +71,7 @@ export async function refreshAccount(): Promise<boolean> {
 export interface ProgramEnrich {
   tmdb_id: number | null; media_type: string | null; title: string | null;
   poster: string | null; backdrop: string | null; year: string | null;
-  rating: number | null; age_rating: string | null; genres: string[];
+  rating: number | null; age_rating: string | null; age_rating_country: string | null; genres: string[];
   overview: string | null; runtime: number | null; description: string | null;
 }
 /** Capa e sinopse do que está passando, quando é filme ou série conhecida. */
@@ -80,7 +80,7 @@ export async function fetchProgramEnrich(_fonte: string, title: string): Promise
   const e = await enrichTitle(title, { kind: 'movie' }) ?? await enrichTitle(title, { kind: 'tv' });
   return e && {
     tmdb_id: e.tmdb_id, media_type: e.media_type, title: e.title, poster: e.poster ?? null, backdrop: e.backdrop ?? null,
-    year: e.year ?? null, rating: e.rating ?? null, age_rating: e.age_rating ?? null, genres: e.genres,
+    year: e.year ?? null, rating: e.rating ?? null, age_rating: e.age_rating ?? null, age_rating_country: e.age_rating_country ?? null, genres: e.genres,
     overview: e.overview ?? null, runtime: e.runtime ?? null, description: null,
   };
 }
