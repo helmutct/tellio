@@ -89,6 +89,11 @@ class ExoPlayerPlugin : Plugin() {
     private var bufferWatchdog: Runnable? = null
     private val BUFFERING_TIMEOUT_MS = 20_000L
 
+    // Reconexão do filme quando a rede cai no meio (ver Religar.kt).
+    private var jaCarregou = false
+    private var tentativasDeReligar = 0
+    private var religar: Runnable? = null
+
     // Last logical (1920x1080-space) rect requested by JS via setDisplayRect —
     // re-applied automatically (with FRESH displayMetrics) whenever the root
     // content view's own size actually changes (see the OnLayoutChangeListener
@@ -266,7 +271,10 @@ class ExoPlayerPlugin : Plugin() {
     override fun handleOnStop() {
         super.handleOnStop()
         val exo = player ?: return
-        if (exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
+        val religando = religar != null
+        if (!religando && exo.playbackState != Player.STATE_READY && exo.playbackState != Player.STATE_BUFFERING) return
+        // Uma reconexão marcada não roda com o app fora da tela: a volta já prepara.
+        cancelarReligar()
         saiuDaTela = true
         clearBufferWatchdog()
         if (!aoVivo) exo.playWhenReady = false
@@ -278,6 +286,7 @@ class ExoPlayerPlugin : Plugin() {
         super.handleOnStart()
         if (!saiuDaTela) return
         saiuDaTela = false
+        tentativasDeReligar = 0
         player?.prepare()
     }
 
@@ -306,6 +315,9 @@ class ExoPlayerPlugin : Plugin() {
             triedAudioGroupIds.clear()
             aoVivo = live
             saiuDaTela = false
+            jaCarregou = false
+            tentativasDeReligar = 0
+            cancelarReligar()
             clearBufferWatchdog() // fresh play() supersedes any watchdog armed for the previous source
 
             if (headers != null) {
@@ -357,6 +369,7 @@ class ExoPlayerPlugin : Plugin() {
     fun stop(call: PluginCall) {
         activity.runOnUiThread {
             saiuDaTela = false
+            cancelarReligar()
             player?.stop()
             stopTimeUpdates()
             telaAcesa(false)
@@ -376,6 +389,8 @@ class ExoPlayerPlugin : Plugin() {
     @PluginMethod
     fun retry(call: PluginCall) {
         activity.runOnUiThread {
+            cancelarReligar()
+            tentativasDeReligar = 0
             player?.prepare()
             call.resolve()
         }
@@ -406,6 +421,7 @@ class ExoPlayerPlugin : Plugin() {
         activity.runOnUiThread {
             stopTimeUpdates()
             clearBufferWatchdog()
+            cancelarReligar()
             player?.removeListener(playerListener)
             player?.release()
             player = null
@@ -525,13 +541,17 @@ class ExoPlayerPlugin : Plugin() {
         timeUpdateRunnable = null
     }
 
-    /** Arm on entering STATE_BUFFERING; re-verifies the player is STILL buffering when the
-     *  timer fires (a legit fast recovery between arm and fire must not be misreported). */
+    /** Arm on entering STATE_BUFFERING while the user wants playback (see `vigiarSeTocando`);
+     *  re-verifies when the timer fires (a legit fast recovery, or a pause, between arm and
+     *  fire must not be misreported). A film that already loaded reconnects instead. */
     private fun armBufferWatchdog() {
         clearBufferWatchdog()
         val r = Runnable {
             bufferWatchdog = null
-            if (player?.playbackState != Player.STATE_BUFFERING) return@Runnable
+            val exo = player ?: return@Runnable
+            if (!Religar.vigiar(exo.playbackState == Player.STATE_BUFFERING, exo.playWhenReady)) return@Runnable
+            // Filme travado no meio: uma conexão nova costuma destravar.
+            if (tentarReligar(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, "ERROR_CODE_BUFFERING_TIMEOUT")) return@Runnable
             val ev = JSObject()
             ev.put("phase", "error")
             ev.put("errorCode", "connection")
@@ -545,6 +565,46 @@ class ExoPlayerPlugin : Plugin() {
     private fun clearBufferWatchdog() {
         bufferWatchdog?.let { handler.removeCallbacks(it) }
         bufferWatchdog = null
+    }
+
+    /** Arma o vigia só se o vídeo está carregando E a pessoa quer vê-lo andar. */
+    private fun vigiarSeTocando() {
+        val exo = player ?: return
+        if (Religar.vigiar(exo.playbackState == Player.STATE_BUFFERING, exo.playWhenReady)) armBufferWatchdog()
+        else clearBufferWatchdog()
+    }
+
+    /** Marca uma reconexão no mesmo ponto, se `Religar` deixar. Devolve false
+     *  quando é hora de mostrar o erro. No log vai só o nome do erro: o
+     *  endereço do vídeo leva usuário e senha da lista. */
+    private fun tentarReligar(codigo: Int, nome: String): Boolean {
+        val exo = player ?: return false
+        val espera = Religar.espera(aoVivo, jaCarregou, codigo, tentativasDeReligar) ?: return false
+        tentativasDeReligar += 1
+        cancelarReligar()
+        clearBufferWatchdog()
+        android.util.Log.w("TellioPlayer", "rede caiu ($nome); reconectando em $espera ms, tentativa $tentativasDeReligar")
+        // A tela mostra que está carregando, e não um quadro parado sem explicação.
+        val ev = JSObject()
+        ev.put("phase", "buffering")
+        ev.put("paused", !exo.playWhenReady)
+        notifyListeners("status", ev)
+        val r = Runnable {
+            religar = null
+            val p = player ?: return@Runnable
+            // Voltou sozinho enquanto esperava: derrubar agora só faria carregar de novo.
+            if (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_ENDED) return@Runnable
+            if (p.playbackState != Player.STATE_IDLE) p.stop()
+            p.prepare()
+        }
+        religar = r
+        handler.postDelayed(r, espera)
+        return true
+    }
+
+    private fun cancelarReligar() {
+        religar?.let { handler.removeCallbacks(it) }
+        religar = null
     }
 
     /** Fase e pausa são coisas diferentes: enquanto carrega depois de um salto o
@@ -565,8 +625,13 @@ class ExoPlayerPlugin : Plugin() {
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             when (state) {
-                Player.STATE_BUFFERING -> { armBufferWatchdog(); avisar() }
-                Player.STATE_READY -> { clearBufferWatchdog(); avisar() }
+                Player.STATE_BUFFERING -> { vigiarSeTocando(); avisar() }
+                Player.STATE_READY -> {
+                    clearBufferWatchdog()
+                    jaCarregou = true
+                    tentativasDeReligar = 0
+                    avisar()
+                }
                 Player.STATE_ENDED -> { clearBufferWatchdog(); telaAcesa(false); notifyListeners("ended", JSObject()) }
                 Player.STATE_IDLE -> clearBufferWatchdog()
             }
@@ -574,6 +639,8 @@ class ExoPlayerPlugin : Plugin() {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             val estado = player?.playbackState
+            // Pausou carregando: o vigia para. Voltou a tocar ainda carregando: conta de novo.
+            vigiarSeTocando()
             if (estado == Player.STATE_READY || estado == Player.STATE_BUFFERING) avisar()
         }
 
@@ -585,6 +652,7 @@ class ExoPlayerPlugin : Plugin() {
             val isDecoderFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
             if (isDecoderFailure && tryNextAudioTrack()) return
+            if (tentarReligar(error.errorCode, error.errorCodeName)) return
 
             val ev = JSObject()
             ev.put("phase", "error")

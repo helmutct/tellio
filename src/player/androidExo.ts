@@ -20,6 +20,7 @@ import { getLocale } from '../lib/i18n';
 import { canHandOffToPhone } from '../webShell/deviceClass';
 import { pickPolicy, type PlaybackPolicy } from './playbackPolicy';
 import { qualityFromAndroidPlay } from './androidQuality';
+import { tentarOutroEndereco } from './outroEndereco';
 
 const LOGICAL_W = 1920;
 const LOGICAL_H = 1080;
@@ -115,7 +116,13 @@ export class AndroidExoPlayer implements TvPlayer {
       const phase = data.phase as PlayerStatus['phase'] | undefined;
       if (!phase) return;
       this.paused = (data.paused as boolean | undefined) ?? phase === 'paused';
-      if (phase === 'error' && !this.escalating && this.sourceIdx < this.sources.length - 1) {
+      if (phase === 'error' && tentarOutroEndereco({
+        aoVivo: !!this.lastEnv?.isLive,
+        jaTocou: this.firstFrameAt !== undefined,
+        indice: this.sourceIdx,
+        total: this.sources.length,
+        trocando: this.escalating,
+      })) {
         // A candidate failed and there's an untried fallback left in the chain
         // (an altUrl or, last resort, the bunny.net proxy) — step to it instead
         // of surfacing the error, mirroring Tizen/web's heal ladder (simplified:
