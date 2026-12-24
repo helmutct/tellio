@@ -1,6 +1,6 @@
 {
   "name": "tellio",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "GPL-3.0-or-later",
   "private": true,
   "description": "App de IPTV para Android TV, celular Android e Tizen. Sem servidor.",
