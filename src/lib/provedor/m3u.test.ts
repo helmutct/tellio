@@ -75,6 +75,13 @@ describe('a lista M3U', () => {
     assert.deepEqual(guiasDoCabecalho(LISTA), ['http://guia.test/epg.xml.gz', 'http://guia.test/b.xml']);
     assert.deepEqual(guiasDoCabecalho('#EXTM3U\n'), []);
   });
+  it('acha o guia numa segunda linha #EXTM3U, depois de uma de crédito', () => {
+    const lista = '#EXTM3U @autor https://credito.test/lista\n#EXTM3U url-tvg="https://guia.test/TV.xml.gz"\n'
+      + '#EXTINF:-1 tvg-id="Canal1.TV" group-title="Gerais",Canal 1\nhttps://p.test/c1.m3u8\n';
+    assert.deepEqual(guiasDoCabecalho(lista), ['https://guia.test/TV.xml.gz'], 'o guia da segunda linha do cabeçalho ficou de fora');
+    // Depois da primeira entrada já não é cabeçalho.
+    assert.deepEqual(guiasDoCabecalho('#EXTM3U\n#EXTINF:-1,A\nhttp://p.test/a\n#EXTM3U url-tvg="http://g.test/x.xml"\n'), []);
+  });
   it('lê atributos com aspas simples, sublinhado, maiúsculas e vírgula no nome', () => {
     const e = [...lerEntradas(LISTA)];
     const sem = e.find((x) => x.url.endsWith('/3'))!;
