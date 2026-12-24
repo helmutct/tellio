@@ -60,13 +60,19 @@ export function ehM3u(texto: string): boolean {
   return c.startsWith('#EXTM3U') || c.includes('#EXTINF');
 }
 
-/** Os endereços de guia (XMLTV) que a lista anuncia no cabeçalho. */
+/** Os endereços de guia (XMLTV) que a lista anuncia no cabeçalho.
+ *  O cabeçalho pode ter mais de uma linha #EXTM3U: há listas que põem um crédito
+ *  na primeira e o guia na segunda. Vale toda linha #EXTM3U antes da primeira entrada. */
 export function guiasDoCabecalho(texto: string): string[] {
-  const linha = /^\uFEFF?\s*(#EXTM3U[^\r\n]*)/.exec(texto)?.[1] ?? '';
+  const inicio = texto.slice(0, 16_384);
+  const corte = inicio.indexOf('#EXTINF');
+  const cabeca = corte >= 0 ? inicio.slice(0, corte) : inicio;
   const out: string[] = [];
-  for (const m of linha.matchAll(ATRIBUTO)) {
-    if (!/^(url-tvg|x-tvg-url|tvg-url)$/i.test(m[1])) continue;
-    for (const u of (m[2] ?? m[3] ?? '').split(',')) if (/^https?:\/\//i.test(u.trim())) out.push(u.trim());
+  for (const [, linha] of cabeca.matchAll(/^\uFEFF?[ \t]*(#EXTM3U[^\r\n]*)/gm)) {
+    for (const m of linha.matchAll(ATRIBUTO)) {
+      if (!/^(url-tvg|x-tvg-url|tvg-url)$/i.test(m[1])) continue;
+      for (const u of (m[2] ?? m[3] ?? '').split(',')) if (/^https?:\/\//i.test(u.trim())) out.push(u.trim());
+    }
   }
   return [...new Set(out)];
 }
