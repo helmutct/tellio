@@ -116,6 +116,22 @@ a free app that checks GitHub releases. In Obtainium, choose **Add App**, paste
 TVs, but on a TV it has to be installed the same way as Tellio.
 
 <details>
+<summary>If the install fails</summary>
+
+- **"App not installed"** when Tellio is already on the device: that copy was
+  signed by someone else, for example a build from another site. Uninstall it
+  first. Its list and settings go with it.
+- **"There was a problem parsing the package"**: the device runs Android 6 or
+  older, or the download was cut. Download it again.
+- **Downloader says the file is not an APK**: check the link. It ends in
+  `tellio.apk`, all in lower case.
+- **Play Protect warns about the app**: Tellio isn't in the Play Store, so Google
+  doesn't know it. Choose **More details › Install anyway**. All releases are
+  signed with the same key, and the source code is all in this repository.
+
+</details>
+
+<details>
 <summary>Install from a computer with adb</summary>
 
 Turn on developer options and network debugging on the TV, then run this on a
