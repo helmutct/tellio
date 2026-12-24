@@ -58,7 +58,7 @@ Tellio isn't in the app stores. You install it from this page's
 [latest release](../../releases/latest), which always has the newest version at
 the same link:
 
-```
+```text
 github.com/helmutct/tellio/releases/latest/download/tellio.apk
 ```
 
