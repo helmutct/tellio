@@ -54,21 +54,88 @@ and series are indexed on the device once a day, so search stays instant.
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest). One APK
-serves Android TV and phones (Android 7 or newer).
+Tellio isn't in the app stores. You install it from this page's
+[latest release](../../releases/latest), which always has the newest version at
+the same link:
 
-To get updates automatically, use [Obtainium](https://github.com/ImranR98/Obtainium),
-a free app that installs and updates apps straight from their GitHub releases:
-in Obtainium, tap **Add App**, paste `https://github.com/helmutct/tellio` and
-tap **Add**.
+```text
+github.com/helmutct/tellio/releases/latest/download/tellio.apk
+```
 
-On a TV, the easiest way is to sideload with `adb` from a computer on the same
-network (turn on developer options and network debugging on the TV first):
+It needs Android 7 or newer: Android TV, Google TV, Fire TV or a phone.
+
+### Android TV and Google TV
+
+You only need the TV remote.
+
+1. On the TV, open the Google Play Store, then search for and install
+   [**Downloader** by AFTVnews](https://play.google.com/store/apps/details?id=com.esaba.downloader).
+   It's free.
+2. Open Downloader, type the link above in its address field, and choose **Go**.
+3. When the download ends, the TV says it isn't allowed to install apps from
+   this source. Choose **Settings**, turn on **Downloader**, go back and choose
+   **Install**.
+4. Downloader offers to delete the downloaded file. You can: Tellio stays
+   installed.
+
+If the switch in step 3 is missing, as on some Google TV devices, turn on
+developer mode first. Go to **Settings › System › About**, press OK on
+**Android TV OS build** seven times, then try again.
+
+### Amazon Fire TV
+
+Fire TV sticks, cubes and TVs with Fire OS 6, 7 or 8 (sold from 2018) can
+install Tellio. Older sticks on Fire OS 5, and the Vega OS sticks sold since late
+2025, can't.
+
+1. Search for **Downloader** on the Fire TV home screen and install it.
+2. Go to **Settings › My Fire TV › Developer Options** and turn on
+   **Install Unknown Apps** for Downloader. On Fire OS 6 the switch is called
+   **Apps from Unknown Sources**.
+   If **Developer Options** is missing, go to **Settings › My Fire TV › About**,
+   press OK on the device name seven times, and go back.
+3. Open Downloader, type the link above, choose **Go**, then **Install**.
+
+Fire TV is not tested yet, and changing the TV volume from the phone may not
+work there. Reports are welcome.
+
+### Phone
+
+Open [the latest release](../../releases/latest) on the phone and tap
+**tellio.apk**. When Android asks, allow your browser to install apps, then tap
+**Install**.
+
+### Updating
+
+Do the same steps again. The link always downloads the newest version, and
+installing it over the old one keeps your list, favourites and progress.
+
+To get updates on their own, install [Obtainium](https://github.com/ImranR98/Obtainium),
+a free app that checks GitHub releases. In Obtainium, choose **Add App**, paste
+`https://github.com/helmutct/tellio` and choose **Add**. It works on phones and
+TVs, but on a TV it has to be installed the same way as Tellio.
+
+<details>
+<summary>Install from a computer with adb</summary>
+
+Turn on developer options and network debugging on the TV, then run this on a
+computer on the same network:
 
 ```bash
+curl -LO https://github.com/helmutct/tellio/releases/latest/download/tellio.apk
+curl -LO https://github.com/helmutct/tellio/releases/latest/download/tellio.apk.sha256
+shasum -a 256 -c tellio.apk.sha256
 adb connect <tv-ip>:5555
-adb install tellio.apk
+adb install -r tellio.apk
 ```
+
+</details>
+
+## Add your list
+
+The first time Tellio opens, the TV shows a QR code. Scan it with your phone
+and paste your list link on the page that opens, so you don't type it with the
+remote.
 
 Tellio takes two kinds of list:
 
@@ -83,15 +150,6 @@ Tellio takes two kinds of list:
   uses the panel instead.
 
 Stalker portals (the kind made for MAG set-top boxes, which log in with a MAC address) are not supported.
-
-### Amazon Fire TV
-
-Fire TV sticks and Fire TV smart TVs with Fire OS 6, 7 or 8 (2018 and later) can
-install the APK: turn on **Apps from Unknown Sources** for the Downloader app,
-then open the APK link from the latest release in Downloader. Older sticks on
-Fire OS 5, and the Vega OS sticks sold since late 2025, can't install APKs.
-Fire TV is not tested yet; changing the TV volume from the phone may not work
-there. Reports are welcome.
 
 ## Try it without a list
 

@@ -42,3 +42,7 @@ Capacitor app on either a phone or a real TV.
    resize/rotation) instead of a one-off `window.innerWidth` breakpoint —
    `isTouchMobile()`/`isRealTv()` are static capability checks, not a live
    layout size.
+6. A release carries exactly two assets: `tellio.apk` and `tellio.apk.sha256`.
+   The README's install steps, Downloader and Obtainium all use
+   `releases/latest/download/tellio.apk`, so the name never carries a version,
+   and a second APK makes Obtainium ask which one to install.
