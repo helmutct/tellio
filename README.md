@@ -87,7 +87,8 @@ You only need the TV remote.
    installed. You can also turn the switch from step 3 off again, and back on
    when you update.
 
-If Downloader isn't in the list in step 3, turn on developer mode first: go to
+Most TVs don't need developer mode for this. If Downloader isn't in the list in
+step 3, as reported on the Chromecast with Google TV, turn it on: go to
 **Settings › System › About**, press OK on **Android TV OS build** seven times,
 and look again.
 
