@@ -22,7 +22,33 @@ npm run dev:web     # the app in your browser, http://localhost:5173
 Paste the link the demo prints. In a desktop browser every screen works, but
 video plays only in the Android app (`npx cap sync android`, then
 `./gradlew assembleDebug` in `android/`). The demo works on a TV or phone on
-the same Wi-Fi too.
+the same Wi-Fi too, using the second link it prints. The third link serves the
+same content as an M3U list with an XMLTV guide.
+
+## Build
+
+You need Node 22 and npm 11. For the APK, also JDK 21 and the Android SDK.
+
+```bash
+npm run build:web          # checks, type check, lint, unit tests, web bundle
+npx cap sync android
+cd android && ./gradlew assembleDebug
+# android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+A release build (`npm run build:apk`) needs your own signing key in
+`android/app/tellio-release.jks`, with its password in
+`android/keystore.properties` as `TELLIO_KEYSTORE_PASSWORD=…`. Both are
+ignored by git.
+
+## Samsung TVs (Tizen): help wanted
+
+There is a Tizen build (`npm run build`). It compiles and passes the tests,
+but it hasn't run on a Samsung TV since Tellio stopped using a server, and it
+lacks the QR set-up and the phone remote. Samsung only installs apps from
+outside its store in developer mode, with a certificate made for that TV, so
+there is no ready-made `.wgt`. If you have a Samsung TV and the Tizen SDK, try
+it and tell us what you find.
 
 ## Before you open a pull request
 
