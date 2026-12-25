@@ -55,12 +55,15 @@ and series are indexed on the device once a day, so search stays instant.
 ## Install
 
 Tellio isn't in the app stores. You install it from this page's
-[latest release](../../releases/latest), which always has the newest version at
-the same link:
+[latest release](../../releases/latest), which always has the newest version.
+On a TV, the easiest way is the free Downloader app and this code:
 
 ```text
-github.com/helmutct/tellio/releases/latest/download/tellio.apk
+8612449
 ```
+
+The code opens `github.com/helmutct/tellio/releases/latest/download/tellio.apk`;
+you can type that link instead.
 
 It needs Android 7 or newer: Android TV, Google TV, Fire TV or a phone.
 
@@ -70,17 +73,23 @@ You only need the TV remote.
 
 1. On the TV, open the Google Play Store, then search for and install
    [**Downloader** by AFTVnews](https://play.google.com/store/apps/details?id=com.esaba.downloader).
-   It's free.
-2. Open Downloader, type the link above in its address field, and choose **Go**.
-3. When the download ends, the TV says it isn't allowed to install apps from
-   this source. Choose **Settings**, turn on **Downloader**, go back and choose
+   It's free, with ads.
+2. Open Downloader. If it shows a cookie notice, answer it. Select the address
+   field at the top, type **8612449** and choose **Load**.
+3. The first time, the TV says it isn't allowed to install apps from this
+   source. Choose **Settings** and turn on **Downloader**.
+   If that screen says no app can do this, as on Google TV, go instead to
+   **Settings › Privacy › Security & restrictions › Unknown sources** and turn on
+   **Downloader** there.
+4. Go back to Downloader, type the code again and choose **Load**, then
    **Install**.
-4. Downloader offers to delete the downloaded file. You can: Tellio stays
-   installed.
+5. Downloader offers to delete the downloaded file. You can: Tellio stays
+   installed. You can also turn the switch from step 3 off again, and back on
+   when you update.
 
-If the switch in step 3 is missing, as on some Google TV devices, turn on
-developer mode first. Go to **Settings › System › About**, press OK on
-**Android TV OS build** seven times, then try again.
+If Downloader isn't in the list in step 3, turn on developer mode first: go to
+**Settings › System › About**, press OK on **Android TV OS build** seven times,
+and look again.
 
 ### Amazon Fire TV
 
@@ -94,7 +103,8 @@ install Tellio. Older sticks on Fire OS 5, and the Vega OS sticks sold since lat
    **Apps from Unknown Sources**.
    If **Developer Options** is missing, go to **Settings › My Fire TV › About**,
    press OK on the device name seven times, and go back.
-3. Open Downloader, type the link above, choose **Go**, then **Install**.
+3. Open Downloader, type **8612449** in the address field, choose **Load**,
+   then **Install**.
 
 Fire TV is not tested yet, and changing the TV volume from the phone may not
 work there. Reports are welcome.
@@ -107,8 +117,8 @@ Open [the latest release](../../releases/latest) on the phone and tap
 
 ### Updating
 
-Do the same steps again. The link always downloads the newest version, and
-installing it over the old one keeps your list, favourites and progress.
+Do the same steps again. The code always downloads the newest version, and
+the TV asks to install an update: your list, favourites and progress stay.
 
 To get updates on their own, install [Obtainium](https://github.com/ImranR98/Obtainium),
 a free app that checks GitHub releases. In Obtainium, choose **Add App**, paste
@@ -123,8 +133,8 @@ TVs, but on a TV it has to be installed the same way as Tellio.
   first. Its list and settings go with it.
 - **"There was a problem parsing the package"**: the device runs Android 6 or
   older, or the download was cut. Download it again.
-- **Downloader says the file is not an APK**: check the link. It ends in
-  `tellio.apk`, all in lower case.
+- **Downloader opens a page instead of the install**: check the code,
+  **8612449**, or the link, which ends in `tellio.apk`, all in lower case.
 - **Play Protect warns about the app**: Tellio isn't in the Play Store, so Google
   doesn't know it. Choose **More details › Install anyway**. All releases are
   signed with the same key, and the source code is all in this repository.
